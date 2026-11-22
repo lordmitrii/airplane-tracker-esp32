@@ -8,6 +8,9 @@ namespace
     constexpr int MIN_RADIUS_NM = 1;
     constexpr int MAX_RADIUS_NM = 250;
 
+    constexpr int ADSB_FI_POLL_SECONDS = 15;
+    constexpr int ADSB_LOL_POLL_SECONDS = 180;
+
     std::string format(const char* pattern, double lat, double lon, int radiusNm)
     {
         char url[160];
@@ -28,4 +31,16 @@ std::string buildNearbyUrl(Provider provider, double lat, double lon, int radius
         return format("https://api.adsb.lol/v2/point/%.4f/%.4f/%d", lat, lon, radius);
     }
     return "";
+}
+
+int pollIntervalSeconds(Provider provider)
+{
+    switch (provider)
+    {
+    case Provider::AdsbFi:
+        return ADSB_FI_POLL_SECONDS;
+    case Provider::AdsbLol:
+        return ADSB_LOL_POLL_SECONDS;
+    }
+    return ADSB_LOL_POLL_SECONDS;
 }
