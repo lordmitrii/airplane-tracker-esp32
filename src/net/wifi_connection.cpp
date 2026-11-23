@@ -7,12 +7,15 @@ namespace
 {
     constexpr uint32_t CONNECT_TIMEOUT_MS = 20000;
     constexpr uint32_t POLL_INTERVAL_MS = 250;
+    constexpr int MAX_FAILED_ATTEMPTS_BEFORE_RESTART = 6;
 
-    bool connect(const char* ssid, const char* password)
+    int failedAttempts = 0;
+
+    bool connectWithSavedCredentials()
     {
         WiFi.disconnect();
         WiFi.mode(WIFI_STA);
-        WiFi.begin(ssid, password);
+        WiFi.begin();
 
         const uint32_t startMs = millis();
         while (WiFi.status() != WL_CONNECTED)
@@ -27,20 +30,28 @@ namespace
     }
 }  // namespace
 
-bool ensureWifiConnected(const char* ssid, const char* password)
+bool ensureWifiConnected()
 {
     if (WiFi.status() == WL_CONNECTED)
     {
+        failedAttempts = 0;
         return true;
     }
 
     Serial.println("connecting to wifi");
-    if (!connect(ssid, password))
+    if (connectWithSavedCredentials())
     {
-        Serial.printf("wifi connection failed (status %d)\r\n", WiFi.status());
-        return false;
+        Serial.println("wifi connected");
+        failedAttempts = 0;
+        return true;
     }
 
-    Serial.println("wifi connected");
-    return true;
+    ++failedAttempts;
+    Serial.printf("wifi connection failed (status %d)\r\n", WiFi.status());
+    if (failedAttempts >= MAX_FAILED_ATTEMPTS_BEFORE_RESTART)
+    {
+        Serial.println("restarting to retry setup");
+        ESP.restart();
+    }
+    return false;
 }
