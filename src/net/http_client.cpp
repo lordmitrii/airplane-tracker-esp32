@@ -19,13 +19,15 @@ namespace
     }
 }  // namespace
 
-HttpResponse httpGet(const std::string& url, uint32_t timeoutMs)
+EspHttpGetter::EspHttpGetter(uint32_t timeoutMs) : timeoutMs_(timeoutMs) {}
+
+HttpResponse EspHttpGetter::get(const std::string& url)
 {
     WiFiClientSecure client;
     client.setInsecure();  // TODO: add certificates
 
     HTTPClient http;
-    http.setTimeout(timeoutMs);
+    http.setTimeout(timeoutMs_);
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
     if (!http.begin(client, url.c_str()))
     {

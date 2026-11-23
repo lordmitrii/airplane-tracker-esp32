@@ -1,77 +1,73 @@
-#include "app/flight_tracker.h"
+#include "flight_tracker.h"
 
-#include <Arduino.h>
-
-#include "net/http_client.h"
 #include "nearest.h"
 #include "parser.h"
 
 namespace
 {
-    constexpr uint32_t HTTP_TIMEOUT_MS = 10000;
-
     constexpr size_t ROUTE_CACHE_CAPACITY = 32;
     constexpr uint32_t ROUTE_TTL_SECONDS = 6 * 60 * 60;
     constexpr uint32_t UNKNOWN_ROUTE_TTL_SECONDS = 10 * 60;
+    constexpr uint32_t MS_PER_SECOND = 1000;
 }  // namespace
 
-FlightTracker::FlightTracker(const TrackerConfig& config)
+FlightTracker::FlightTracker(const TrackerConfig& config, HttpGetter& http, const Clock& clock)
     : config_(config),
+      http_(http),
+      clock_(clock),
       routeCache_(ROUTE_CACHE_CAPACITY, ROUTE_TTL_SECONDS, UNKNOWN_ROUTE_TTL_SECONDS)
 {
 }
 
-void FlightTracker::update()
+PollResult FlightTracker::update()
 {
-    if (isPollDue())
+    if (!isPollDue())
     {
-        pollNearestAircraft();
+        return {};
     }
+
+    lastPollMs_ = clock_.nowMs();
+    hasPolled_ = true;
+    return pollNearestAircraft();
 }
 
 bool FlightTracker::isPollDue() const
 {
-    const uint32_t intervalMs = pollIntervalSeconds(config_.provider) * 1000;
-    return !hasPolled_ || millis() - lastPollMs_ >= intervalMs;
+    const uint32_t intervalMs = pollIntervalSeconds(config_.provider) * MS_PER_SECOND;
+    return !hasPolled_ || clock_.nowMs() - lastPollMs_ >= intervalMs;
 }
 
-void FlightTracker::pollNearestAircraft()
+PollResult FlightTracker::pollNearestAircraft()
 {
-    lastPollMs_ = millis();
-    hasPolled_ = true;
-
     const std::string url =
         buildNearbyUrl(config_.provider, config_.lat, config_.lon, config_.radiusNm);
-    const HttpResponse response = httpGet(url, HTTP_TIMEOUT_MS);
+    const HttpResponse response = http_.get(url);
+
+    PollResult result;
+    result.httpStatus = response.status;
     if (response.status != HTTP_STATUS_OK)
     {
-        Serial.printf("aircraft request returned %d\r\n", response.status);
-        return;
+        result.status = PollStatus::RequestFailed;
+        return result;
     }
 
     const auto aircraft = parseAircraft(response.body);
-    const auto nearest = findNearestAirborne(aircraft, config_.lat, config_.lon);
-    if (!nearest)
+    result.aircraftCount = aircraft.size();
+    result.nearest = findNearestAirborne(aircraft, config_.lat, config_.lon);
+    if (!result.nearest)
     {
-        Serial.printf("%u aircraft, none airborne\r\n", static_cast<unsigned>(aircraft.size()));
-        return;
+        result.status = PollStatus::NothingAirborne;
+        return result;
     }
 
-    Serial.printf("%u aircraft, nearest: %s %s %d ft", static_cast<unsigned>(aircraft.size()),
-                  nearest->callsign.c_str(), nearest->type.c_str(), nearest->altitudeFt);
-
-    const auto route = lookupRoute(nearest->callsign);
-    if (route)
-    {
-        Serial.printf("  %s > %s (%s)", route->originIata.c_str(), route->destinationIata.c_str(),
-                      route->airline.c_str());
-    }
-    Serial.println();
+    result.status = PollStatus::Found;
+    result.route = lookupRoute(result.nearest->callsign);
+    return result;
 }
 
 std::optional<Route> FlightTracker::lookupRoute(const std::string& callsign)
 {
-    const uint32_t nowSeconds = millis() / 1000;
+    const uint32_t nowSeconds = clock_.nowMs() / MS_PER_SECOND;
     const CacheResult cached = routeCache_.get(callsign, nowSeconds);
     if (cached.state == CacheState::Known)
     {
@@ -92,7 +88,7 @@ std::optional<Route> FlightTracker::fetchRoute(const std::string& callsign, uint
         return std::nullopt;
     }
 
-    const HttpResponse response = httpGet(url, HTTP_TIMEOUT_MS);
+    const HttpResponse response = http_.get(url);
     if (response.status == HTTP_STATUS_OK)
     {
         const auto route = parseRoute(response.body);

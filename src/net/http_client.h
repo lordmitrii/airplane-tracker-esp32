@@ -1,15 +1,16 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
 
-constexpr int HTTP_STATUS_OK = 200;
-constexpr int HTTP_STATUS_NOT_FOUND = 404;
+#include "http_getter.h"
 
-struct HttpResponse
+class EspHttpGetter : public HttpGetter
 {
-    int status;
-    std::string body;
-};
+public:
+    explicit EspHttpGetter(uint32_t timeoutMs);
 
-HttpResponse httpGet(const std::string& url, uint32_t timeoutMs);
+    HttpResponse get(const std::string& url) override;
+
+private:
+    uint32_t timeoutMs_;
+};
