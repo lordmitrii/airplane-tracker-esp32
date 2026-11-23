@@ -7,8 +7,6 @@
 
 namespace
 {
-    constexpr double MAX_LATITUDE = 90.0;
-    constexpr double MAX_LONGITUDE = 180.0;
     constexpr const char* WHITESPACE = " \t\r\n";
     constexpr const char* NUMBER_CHARACTERS = "0123456789+-.";
     constexpr const char* INTEGER_CHARACTERS = "0123456789+-";

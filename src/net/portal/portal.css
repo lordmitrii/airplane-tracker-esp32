@@ -1,0 +1,16 @@
+body {
+  background: #000;
+}
+
+button,
+input[type=submit] {
+  background: #fde100 !important;
+  color: #000 !important;
+  font-weight: bold;
+}
+
+h1,
+h3,
+a {
+  color: #fde100;
+}

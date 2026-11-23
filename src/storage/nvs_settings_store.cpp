@@ -10,6 +10,7 @@ namespace
     constexpr const char* LAT_KEY = "lat";
     constexpr const char* LON_KEY = "lon";
     constexpr const char* RADIUS_KEY = "radius";
+    constexpr const char* SETUP_REQUESTED_KEY = "setup";
     constexpr bool READ_ONLY = true;
     constexpr bool READ_WRITE = false;
 }  // namespace
@@ -44,10 +45,23 @@ void NvsSettingsStore::save(const Settings& settings)
     preferences.end();
 }
 
-void NvsSettingsStore::clear()
+void NvsSettingsStore::requestSetup()
 {
     Preferences preferences;
     preferences.begin(NAMESPACE, READ_WRITE);
-    preferences.clear();
+    preferences.putBool(SETUP_REQUESTED_KEY, true);
     preferences.end();
+}
+
+bool NvsSettingsStore::consumeSetupRequest()
+{
+    Preferences preferences;
+    preferences.begin(NAMESPACE, READ_WRITE);
+    const bool requested = preferences.getBool(SETUP_REQUESTED_KEY, false);
+    if (requested)
+    {
+        preferences.putBool(SETUP_REQUESTED_KEY, false);
+    }
+    preferences.end();
+    return requested;
 }

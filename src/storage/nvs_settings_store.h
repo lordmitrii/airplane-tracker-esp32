@@ -9,5 +9,7 @@ class NvsSettingsStore
 public:
     std::optional<Settings> load() const;
     void save(const Settings& settings);
-    void clear();
+
+    void requestSetup();
+    bool consumeSetupRequest();
 };

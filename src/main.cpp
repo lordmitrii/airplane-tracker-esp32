@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "app/factory_reset.h"
+#include "app/restart_into_setup.h"
 #include "app/millis_clock.h"
 #include "app/reset_button.h"
 #include "diagnostics/poll_log.h"
@@ -58,7 +58,7 @@ void loop()
 
     if (resetButton.wasHeld())
     {
-        factoryReset(settingsStore, resetButton);
+        restartIntoSetup(settingsStore, resetButton);
     }
 
     if (ensureWifiConnected())
