@@ -14,6 +14,7 @@ namespace
     constexpr uint32_t PORTAL_TIMEOUT_SECONDS = 180;
     constexpr uint32_t CONNECT_TIMEOUT_SECONDS = 20;
     constexpr int FIELD_LENGTH = 16;
+    constexpr int LATITUDE_FIELD_LENGTH = 32;
     constexpr const char* DECIMAL_KEYBOARD = "inputmode=\"decimal\"";
     constexpr const char* INTEGER_KEYBOARD = "inputmode=\"numeric\"";
 
@@ -42,26 +43,49 @@ namespace
         "';"
         "var heading=document.querySelector('h1');"
         "if(heading){heading.insertAdjacentHTML('afterbegin',cake+' ');heading.insertAdjacentHTML('beforeend',' '+badge);}"
-        "var button=document.getElementById('locate');"
-        "var status=document.getElementById('locate-status');"
-        "if(!button)return;"
-        "var failed='Your browser blocked location here. Please type the coordinates instead.';"
-        "button.addEventListener('click',function(){"
-        "if(!navigator.geolocation){status.textContent=failed;return;}"
-        "status.textContent='Looking for your location...';"
-        "navigator.geolocation.getCurrentPosition(function(position){"
-        "document.getElementById('lat').value=position.coords.latitude.toFixed(6);"
-        "document.getElementById('lon').value=position.coords.longitude.toFixed(6);"
-        "status.textContent='Location filled in. Check it looks right, then save.';"
-        "},function(){status.textContent=failed;},{enableHighAccuracy:true,timeout:15000});"
-        "});"
+        R"js(
+var savedMessage=Array.prototype.find.call(document.querySelectorAll('.msg'),function(message){
+  return /Saving Credentials/i.test(message.textContent);
+});
+if(savedMessage){
+  savedMessage.innerHTML='<strong>Saved!</strong><br>The tracker is joining your Wi-Fi. This takes about 20 seconds.';
+  setTimeout(function(){
+    var controller=new AbortController();
+    setTimeout(function(){controller.abort();},5000);
+    fetch('/',{cache:'no-store',signal:controller.signal}).then(function(){
+      savedMessage.innerHTML='<strong>Could not join that Wi-Fi.</strong><br>Check the password and <a href="/wifi">try again</a>.';
+    }).catch(function(){
+      savedMessage.innerHTML='<strong>Connected!</strong><br>This setup network has closed, so the tracker has joined your Wi-Fi. You can close this page.';
+    });
+  },25000);
+}
+var findButton=document.getElementById('find-location');
+var hint=document.getElementById('find-location-hint');
+if(findButton){
+  findButton.addEventListener('click',function(){
+    var agent=navigator.userAgent;
+    var mapsLink=/iPhone|iPad|iPod/.test(agent)?'maps://':/Android/.test(agent)?'geo:0,0?q=':'';
+    if(!mapsLink){hint.textContent='Open the Maps app on your phone, touch and hold your location, and copy the coordinates.';return;}
+    window.location.href=mapsLink;
+  });
+}
+var latitude=document.getElementById('lat');
+var longitude=document.getElementById('lon');
+if(latitude&&longitude){
+  latitude.addEventListener('input',function(){
+    var pair=latitude.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if(pair){latitude.value=pair[1];longitude.value=pair[2];}
+  });
+}
+)js"
         "});"
         "</script>";
     constexpr const char* LOCATION_INTRO =
         "<h3>Where should the tracker cover?</h3>"
-        "<button type='button' id='locate'>Use my location</button>"
-        "<p id='locate-status'></p>"
-        "<p>Or enter the coordinates of the area to watch.</p>";
+        "<button type='button' id='find-location'>Find my location in Maps</button>"
+        "<p id='find-location-hint'>In Maps, touch and hold your location, copy the coordinates, "
+        "then come back and paste them into Latitude.</p>"
+        "<p>Or type the coordinates of the area to watch.</p>";
 
     void applyBranding(WiFiManager& wifiManager)
     {
@@ -97,7 +121,7 @@ std::optional<Settings> provisionDevice(NvsSettingsStore& store)
 
     WiFiManagerParameter introText(LOCATION_INTRO);
     WiFiManagerParameter latitudeField("lat", "Latitude, for example 51.5074", latitude.c_str(),
-                                       FIELD_LENGTH, DECIMAL_KEYBOARD);
+                                       LATITUDE_FIELD_LENGTH, DECIMAL_KEYBOARD);
     WiFiManagerParameter longitudeField("lon", "Longitude, for example -0.1278",
                                         longitude.c_str(), FIELD_LENGTH, DECIMAL_KEYBOARD);
     WiFiManagerParameter radiusField("radius", "How far around it, in nautical miles (1 to 250)",

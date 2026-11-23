@@ -2,7 +2,9 @@
 
 #include <optional>
 
+#include "app/factory_reset.h"
 #include "app/millis_clock.h"
+#include "app/reset_button.h"
 #include "diagnostics/poll_log.h"
 #include "diagnostics/status_monitor.h"
 #include "flight_tracker.h"
@@ -17,11 +19,14 @@ namespace
     constexpr uint32_t HTTP_TIMEOUT_MS = 10000;
     constexpr uint32_t LOOP_DELAY_MS = 100;
     constexpr uint32_t RESTART_DELAY_MS = 2000;
+    constexpr uint8_t BOOT_BUTTON_PIN = 0;
+    constexpr uint32_t RESET_HOLD_MS = 5000;
 
     NvsSettingsStore settingsStore;
     StatusMonitor statusMonitor(STATUS_INTERVAL_MS);
     EspHttpGetter http(HTTP_TIMEOUT_MS);
     MillisClock systemClock;
+    ResetButton resetButton(BOOT_BUTTON_PIN, RESET_HOLD_MS, systemClock);
     std::optional<FlightTracker> tracker;
 }  // namespace
 
@@ -29,6 +34,7 @@ void setup()
 {
     Serial.begin(115200);
     logResetReason();
+    resetButton.begin();
 
     const std::optional<Settings> settings = provisionDevice(settingsStore);
     if (!settings)
@@ -49,6 +55,11 @@ void setup()
 void loop()
 {
     statusMonitor.update();
+
+    if (resetButton.wasHeld())
+    {
+        factoryReset(settingsStore, resetButton);
+    }
 
     if (ensureWifiConnected())
     {
