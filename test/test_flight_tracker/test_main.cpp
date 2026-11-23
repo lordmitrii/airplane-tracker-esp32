@@ -45,8 +45,14 @@ namespace
     constexpr uint32_t POLL_INTERVAL_MS = 15000;
     constexpr uint32_t UNKNOWN_ROUTE_RETRY_MS = 11 * 60 * 1000;
 
-    const TrackerConfig CONFIG{HOME_LAT, HOME_LON, RADIUS_NM, Provider::AdsbFi};
+    constexpr uint32_t FALLBACK_POLL_INTERVAL_MS = 180000;
+    constexpr uint32_t PREFERRED_RETRY_MS = 5 * 60 * 1000;
+
+    const TrackerConfig CONFIG{HOME_LAT, HOME_LON, RADIUS_NM, {Provider::AdsbFi}};
+    const TrackerConfig CONFIG_WITH_FALLBACK{
+        HOME_LAT, HOME_LON, RADIUS_NM, {Provider::AdsbFi, Provider::AdsbLol}};
     const std::string NEARBY_URL = buildNearbyUrl(Provider::AdsbFi, HOME_LAT, HOME_LON, RADIUS_NM);
+    const std::string FALLBACK_URL = buildNearbyUrl(Provider::AdsbLol, HOME_LAT, HOME_LON, RADIUS_NM);
     const std::string ROUTE_URL = buildRouteUrl("IBE303");
 
     const char* const AIRBORNE_AIRCRAFT = R"json({"ac":[
@@ -221,9 +227,92 @@ void test_skips_route_lookup_without_a_callsign()
     TEST_ASSERT_EQUAL(1, static_cast<int>(http.requests.size()));
 }
 
+void failPreferredProviderThreeTimes(FlightTracker& tracker)
+{
+    for (uint32_t i = 0; i < 3; ++i)
+    {
+        systemClock.now = i * POLL_INTERVAL_MS;
+        tracker.update();
+    }
+}
+
+void test_switches_to_the_fallback_provider_after_repeated_failures()
+{
+    http.responses[NEARBY_URL] = {500, ""};
+    http.responses[FALLBACK_URL] = {HTTP_STATUS_OK, AIRBORNE_AIRCRAFT};
+    FlightTracker tracker(CONFIG_WITH_FALLBACK, http, systemClock);
+    failPreferredProviderThreeTimes(tracker);
+
+    const PollResult result = tracker.update();
+
+    TEST_ASSERT_TRUE(result.status == PollStatus::Found);
+    TEST_ASSERT_TRUE(result.provider == Provider::AdsbLol);
+    TEST_ASSERT_EQUAL(3, http.requestCount(NEARBY_URL));
+}
+
+void test_fallback_provider_is_polled_at_its_own_interval()
+{
+    http.responses[NEARBY_URL] = {500, ""};
+    http.responses[FALLBACK_URL] = {HTTP_STATUS_OK, AIRBORNE_AIRCRAFT};
+    FlightTracker tracker(CONFIG_WITH_FALLBACK, http, systemClock);
+    failPreferredProviderThreeTimes(tracker);
+    const uint32_t switchedAt = systemClock.now;
+    tracker.update();
+
+    systemClock.now = switchedAt + POLL_INTERVAL_MS;
+    const PollResult tooSoon = tracker.update();
+    systemClock.now = switchedAt + FALLBACK_POLL_INTERVAL_MS;
+    const PollResult onTime = tracker.update();
+
+    TEST_ASSERT_TRUE(tooSoon.status == PollStatus::NotDue);
+    TEST_ASSERT_TRUE(onTime.status == PollStatus::Found);
+    TEST_ASSERT_EQUAL(2, http.requestCount(FALLBACK_URL));
+}
+
+void test_returns_to_the_preferred_provider_when_it_recovers()
+{
+    http.responses[NEARBY_URL] = {500, ""};
+    http.responses[FALLBACK_URL] = {HTTP_STATUS_OK, AIRBORNE_AIRCRAFT};
+    FlightTracker tracker(CONFIG_WITH_FALLBACK, http, systemClock);
+    failPreferredProviderThreeTimes(tracker);
+    const uint32_t switchedAt = systemClock.now;
+    tracker.update();
+
+    http.responses[NEARBY_URL] = {HTTP_STATUS_OK, AIRBORNE_AIRCRAFT};
+    systemClock.now = switchedAt + PREFERRED_RETRY_MS;
+    const PollResult result = tracker.update();
+
+    TEST_ASSERT_TRUE(result.status == PollStatus::Found);
+    TEST_ASSERT_TRUE(result.provider == Provider::AdsbFi);
+}
+
+void test_failed_retry_goes_straight_back_to_the_fallback()
+{
+    http.responses[NEARBY_URL] = {500, ""};
+    http.responses[FALLBACK_URL] = {HTTP_STATUS_OK, AIRBORNE_AIRCRAFT};
+    FlightTracker tracker(CONFIG_WITH_FALLBACK, http, systemClock);
+    failPreferredProviderThreeTimes(tracker);
+    const uint32_t switchedAt = systemClock.now;
+    tracker.update();
+
+    systemClock.now = switchedAt + PREFERRED_RETRY_MS;
+    const PollResult failedRetry = tracker.update();
+    systemClock.now += 100;
+    const PollResult afterwards = tracker.update();
+
+    TEST_ASSERT_TRUE(failedRetry.status == PollStatus::RequestFailed);
+    TEST_ASSERT_TRUE(failedRetry.provider == Provider::AdsbFi);
+    TEST_ASSERT_TRUE(afterwards.status == PollStatus::Found);
+    TEST_ASSERT_TRUE(afterwards.provider == Provider::AdsbLol);
+}
+
 int main()
 {
     UNITY_BEGIN();
+    RUN_TEST(test_switches_to_the_fallback_provider_after_repeated_failures);
+    RUN_TEST(test_fallback_provider_is_polled_at_its_own_interval);
+    RUN_TEST(test_returns_to_the_preferred_provider_when_it_recovers);
+    RUN_TEST(test_failed_retry_goes_straight_back_to_the_fallback);
     RUN_TEST(test_first_update_polls_immediately);
     RUN_TEST(test_does_not_poll_again_within_the_interval);
     RUN_TEST(test_polls_again_once_the_interval_has_passed);

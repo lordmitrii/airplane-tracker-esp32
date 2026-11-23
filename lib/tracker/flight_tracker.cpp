@@ -6,50 +6,60 @@
 namespace
 {
     constexpr size_t ROUTE_CACHE_CAPACITY = 32;
-    constexpr uint32_t ROUTE_TTL_SECONDS = 6 * 60 * 60;
-    constexpr uint32_t UNKNOWN_ROUTE_TTL_SECONDS = 10 * 60;
+    constexpr uint32_t ROUTE_TTL_MS = 6 * 60 * 60 * 1000;
+    constexpr uint32_t UNKNOWN_ROUTE_TTL_MS = 10 * 60 * 1000;
     constexpr uint32_t MS_PER_SECOND = 1000;
+
+    constexpr int PROVIDER_FAILURE_THRESHOLD = 3;
+    constexpr uint32_t PREFERRED_PROVIDER_RETRY_MS = 5 * 60 * 1000;
 }  // namespace
 
 FlightTracker::FlightTracker(const TrackerConfig& config, HttpGetter& http, const Clock& clock)
     : config_(config),
       http_(http),
       clock_(clock),
-      routeCache_(ROUTE_CACHE_CAPACITY, ROUTE_TTL_SECONDS, UNKNOWN_ROUTE_TTL_SECONDS)
+      selector_(config.providers, PROVIDER_FAILURE_THRESHOLD, PREFERRED_PROVIDER_RETRY_MS),
+      routeCache_(ROUTE_CACHE_CAPACITY, ROUTE_TTL_MS, UNKNOWN_ROUTE_TTL_MS)
 {
 }
 
 PollResult FlightTracker::update()
 {
-    if (!isPollDue())
+    const uint32_t nowMs = clock_.nowMs();
+    const Provider provider = selector_.current(nowMs);
+    if (!isPollDue(provider, nowMs))
     {
         return {};
     }
 
-    lastPollMs_ = clock_.nowMs();
+    lastPollMs_ = nowMs;
+    lastPolledProvider_ = provider;
     hasPolled_ = true;
-    return pollNearestAircraft();
+    return pollNearestAircraft(provider);
 }
 
-bool FlightTracker::isPollDue() const
+bool FlightTracker::isPollDue(Provider provider, uint32_t nowMs) const
 {
-    const uint32_t intervalMs = pollIntervalSeconds(config_.provider) * MS_PER_SECOND;
-    return !hasPolled_ || clock_.nowMs() - lastPollMs_ >= intervalMs;
+    const uint32_t intervalMs = pollIntervalSeconds(provider) * MS_PER_SECOND;
+    const bool providerChanged = provider != lastPolledProvider_;
+    return !hasPolled_ || providerChanged || nowMs - lastPollMs_ >= intervalMs;
 }
 
-PollResult FlightTracker::pollNearestAircraft()
+PollResult FlightTracker::pollNearestAircraft(Provider provider)
 {
-    const std::string url =
-        buildNearbyUrl(config_.provider, config_.lat, config_.lon, config_.radiusNm);
+    const std::string url = buildNearbyUrl(provider, config_.lat, config_.lon, config_.radiusNm);
     const HttpResponse response = http_.get(url);
 
     PollResult result;
+    result.provider = provider;
     result.httpStatus = response.status;
     if (response.status != HTTP_STATUS_OK)
     {
+        selector_.recordFailure(clock_.nowMs());
         result.status = PollStatus::RequestFailed;
         return result;
     }
+    selector_.recordSuccess();
 
     const auto aircraft = parseAircraft(response.body);
     result.aircraftCount = aircraft.size();
@@ -67,8 +77,8 @@ PollResult FlightTracker::pollNearestAircraft()
 
 std::optional<Route> FlightTracker::lookupRoute(const std::string& callsign)
 {
-    const uint32_t nowSeconds = clock_.nowMs() / MS_PER_SECOND;
-    const CacheResult cached = routeCache_.get(callsign, nowSeconds);
+    const uint32_t nowMs = clock_.nowMs();
+    const CacheResult cached = routeCache_.get(callsign, nowMs);
     if (cached.state == CacheState::Known)
     {
         return cached.route;
@@ -77,10 +87,10 @@ std::optional<Route> FlightTracker::lookupRoute(const std::string& callsign)
     {
         return std::nullopt;
     }
-    return fetchRoute(callsign, nowSeconds);
+    return fetchRoute(callsign, nowMs);
 }
 
-std::optional<Route> FlightTracker::fetchRoute(const std::string& callsign, uint32_t nowSeconds)
+std::optional<Route> FlightTracker::fetchRoute(const std::string& callsign, uint32_t nowMs)
 {
     const std::string url = buildRouteUrl(callsign);
     if (url.empty())
@@ -94,7 +104,7 @@ std::optional<Route> FlightTracker::fetchRoute(const std::string& callsign, uint
         const auto route = parseRoute(response.body);
         if (route)
         {
-            routeCache_.putRoute(callsign, *route, nowSeconds);
+            routeCache_.putRoute(callsign, *route, nowMs);
             return route;
         }
     }
@@ -103,7 +113,7 @@ std::optional<Route> FlightTracker::fetchRoute(const std::string& callsign, uint
         response.status == HTTP_STATUS_OK || response.status == HTTP_STATUS_NOT_FOUND;
     if (isDefinitelyUnknown)
     {
-        routeCache_.putUnknown(callsign, nowSeconds);
+        routeCache_.putUnknown(callsign, nowMs);
     }
     return std::nullopt;
 }

@@ -44,3 +44,15 @@ int pollIntervalSeconds(Provider provider)
     }
     return ADSB_LOL_POLL_SECONDS;
 }
+
+const char* providerName(Provider provider)
+{
+    switch (provider)
+    {
+    case Provider::AdsbFi:
+        return "adsb.fi";
+    case Provider::AdsbLol:
+        return "adsb.lol";
+    }
+    return "unknown";
+}

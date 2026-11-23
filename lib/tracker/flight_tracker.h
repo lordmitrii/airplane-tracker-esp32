@@ -4,11 +4,13 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "aircraft.h"
 #include "clock.h"
 #include "http_getter.h"
 #include "provider.h"
+#include "provider_selector.h"
 #include "route.h"
 #include "route_cache.h"
 
@@ -17,7 +19,7 @@ struct TrackerConfig
     double lat;
     double lon;
     int radiusNm;
-    Provider provider;
+    std::vector<Provider> providers;
 };
 
 enum class PollStatus
@@ -31,6 +33,7 @@ enum class PollStatus
 struct PollResult
 {
     PollStatus status = PollStatus::NotDue;
+    Provider provider = Provider::AdsbFi;
     int httpStatus = 0;
     size_t aircraftCount = 0;
     std::optional<Aircraft> nearest;
@@ -45,15 +48,17 @@ public:
     PollResult update();
 
 private:
-    bool isPollDue() const;
-    PollResult pollNearestAircraft();
+    bool isPollDue(Provider provider, uint32_t nowMs) const;
+    PollResult pollNearestAircraft(Provider provider);
     std::optional<Route> lookupRoute(const std::string& callsign);
-    std::optional<Route> fetchRoute(const std::string& callsign, uint32_t nowSeconds);
+    std::optional<Route> fetchRoute(const std::string& callsign, uint32_t nowMs);
 
     TrackerConfig config_;
     HttpGetter& http_;
     const Clock& clock_;
+    ProviderSelector selector_;
     RouteCache routeCache_;
+    Provider lastPolledProvider_ = Provider::AdsbFi;
     uint32_t lastPollMs_ = 0;
     bool hasPolled_ = false;
 };

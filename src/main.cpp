@@ -18,7 +18,8 @@ namespace
     StatusMonitor statusMonitor(STATUS_INTERVAL_MS);
     EspHttpGetter http(HTTP_TIMEOUT_MS);
     MillisClock systemClock;
-    FlightTracker tracker({HOME_LAT, HOME_LON, SEARCH_RADIUS_NM, Provider::AdsbFi}, http, systemClock);
+    FlightTracker tracker({HOME_LAT, HOME_LON, SEARCH_RADIUS_NM, {Provider::AdsbFi, Provider::AdsbLol}},
+                          http, systemClock);
 }  // namespace
 
 void setup()

@@ -45,9 +45,16 @@ void test_adsb_lol_stays_under_daily_limit()
     TEST_ASSERT_TRUE(SECONDS_PER_DAY / pollIntervalSeconds(Provider::AdsbLol) <= ADSB_LOL_DAILY_LIMIT);
 }
 
+void test_provider_names()
+{
+    TEST_ASSERT_EQUAL_STRING("adsb.fi", providerName(Provider::AdsbFi));
+    TEST_ASSERT_EQUAL_STRING("adsb.lol", providerName(Provider::AdsbLol));
+}
+
 int main()
 {
     UNITY_BEGIN();
+    RUN_TEST(test_provider_names);
     RUN_TEST(test_adsb_fi_polls_every_15_seconds);
     RUN_TEST(test_adsb_lol_stays_under_daily_limit);
     RUN_TEST(test_adsb_fi_url);

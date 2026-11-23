@@ -6,9 +6,9 @@ namespace
 {
     void logFound(const PollResult& result)
     {
-        Serial.printf("%u aircraft, nearest: %s %s %d ft", static_cast<unsigned>(result.aircraftCount),
-                      result.nearest->callsign.c_str(), result.nearest->type.c_str(),
-                      result.nearest->altitudeFt);
+        Serial.printf("[%s] %u aircraft, nearest: %s %s %d ft", providerName(result.provider),
+                      static_cast<unsigned>(result.aircraftCount), result.nearest->callsign.c_str(),
+                      result.nearest->type.c_str(), result.nearest->altitudeFt);
 
         if (result.route)
         {
@@ -26,10 +26,12 @@ void logPollResult(const PollResult& result)
     case PollStatus::NotDue:
         break;
     case PollStatus::RequestFailed:
-        Serial.printf("aircraft request returned %d\r\n", result.httpStatus);
+        Serial.printf("[%s] aircraft request returned %d\r\n", providerName(result.provider),
+                      result.httpStatus);
         break;
     case PollStatus::NothingAirborne:
-        Serial.printf("%u aircraft, none airborne\r\n", static_cast<unsigned>(result.aircraftCount));
+        Serial.printf("[%s] %u aircraft, none airborne\r\n", providerName(result.provider),
+                      static_cast<unsigned>(result.aircraftCount));
         break;
     case PollStatus::Found:
         logFound(result);
