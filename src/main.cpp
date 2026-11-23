@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 
+#include "diagnostics/status_monitor.h"
 #include "net/http_client.h"
 #include "net/wifi_connection.h"
 #include "nearest.h"
@@ -15,6 +16,7 @@ namespace
     constexpr int RADIUS_NM = 50;
     constexpr uint32_t WIFI_TIMEOUT_MS = 20000;
     constexpr uint32_t HTTP_TIMEOUT_MS = 10000;
+    constexpr uint32_t STATUS_INTERVAL_MS = 30000;
     constexpr Provider PROVIDER = Provider::AdsbFi;
 
     constexpr size_t ROUTE_CACHE_CAPACITY = 32;
@@ -24,6 +26,7 @@ namespace
     uint32_t lastPollMs = 0;
     bool hasPolled = false;
     RouteCache routeCache(ROUTE_CACHE_CAPACITY, ROUTE_TTL_SECONDS, UNKNOWN_ROUTE_TTL_SECONDS);
+    StatusMonitor statusMonitor(STATUS_INTERVAL_MS);
 
     bool isPollDue()
     {
@@ -87,10 +90,6 @@ namespace
             return;
         }
 
-        Serial.printf("response %u bytes, free heap %u, max block %u\r\n",
-                      static_cast<unsigned>(response.body.size()), static_cast<unsigned>(ESP.getFreeHeap()),
-                      static_cast<unsigned>(ESP.getMaxAllocHeap()));
-
         const auto aircraft = parseAircraft(response.body);
         const auto nearest = findNearestAirborne(aircraft, HOME_LAT, HOME_LON);
         if (!nearest)
@@ -115,10 +114,13 @@ namespace
 void setup()
 {
     Serial.begin(115200);
+    logResetReason();
 }
 
 void loop()
 {
+    statusMonitor.update();
+
     if (WiFi.status() != WL_CONNECTED)
     {
         Serial.println("connecting to wifi");
