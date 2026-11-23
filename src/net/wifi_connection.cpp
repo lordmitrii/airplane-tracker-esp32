@@ -10,6 +10,7 @@ namespace
 
 bool connectWifi(const char* ssid, const char* password, uint32_t timeoutMs)
 {
+    WiFi.disconnect();
     WiFi.mode(WIFI_STA);
     WiFi.begin(ssid, password);
 

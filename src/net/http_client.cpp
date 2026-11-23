@@ -4,9 +4,19 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
+#include <new>
+#include <utility>
+
 namespace
 {
     constexpr int TRANSPORT_ERROR = -1;
+    constexpr int OUT_OF_MEMORY = -2;
+
+    std::string readBody(HTTPClient& http)
+    {
+        const String payload = http.getString();
+        return std::string(payload.c_str(), payload.length());
+    }
 }  // namespace
 
 HttpResponse httpGet(const std::string& url, uint32_t timeoutMs)
@@ -30,7 +40,17 @@ HttpResponse httpGet(const std::string& url, uint32_t timeoutMs)
         return {status, ""};
     }
 
-    const std::string body = http.getString().c_str();
-    http.end();
-    return {status, body};
+    try
+    {
+        std::string body = readBody(http);
+        http.end();
+        return {status, std::move(body)};
+    }
+    catch (const std::bad_alloc&)
+    {
+        Serial.printf("out of memory reading response (max free block %u)\r\n",
+                      static_cast<unsigned>(ESP.getMaxAllocHeap()));
+        http.end();
+        return {OUT_OF_MEMORY, ""};
+    }
 }

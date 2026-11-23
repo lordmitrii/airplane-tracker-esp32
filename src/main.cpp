@@ -87,6 +87,10 @@ namespace
             return;
         }
 
+        Serial.printf("response %u bytes, free heap %u, max block %u\r\n",
+                      static_cast<unsigned>(response.body.size()), static_cast<unsigned>(ESP.getFreeHeap()),
+                      static_cast<unsigned>(ESP.getMaxAllocHeap()));
+
         const auto aircraft = parseAircraft(response.body);
         const auto nearest = findNearestAirborne(aircraft, HOME_LAT, HOME_LON);
         if (!nearest)
@@ -120,7 +124,7 @@ void loop()
         Serial.println("connecting to wifi");
         if (!connectWifi(WIFI_SSID, WIFI_PASSWORD, WIFI_TIMEOUT_MS))
         {
-            Serial.println("wifi connection failed");
+            Serial.printf("wifi connection failed (status %d)\r\n", WiFi.status());
             return;
         }
         Serial.println("wifi connected");
