@@ -11,3 +11,5 @@ struct Route
 };
 
 std::optional<Route> parseRoute(const std::string& json);
+
+std::string buildRouteUrl(const std::string& callsign);

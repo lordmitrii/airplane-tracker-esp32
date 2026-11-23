@@ -46,9 +46,31 @@ void test_invalid_json_returns_nothing()
     TEST_ASSERT_FALSE(parseRoute("not json").has_value());
 }
 
+void test_builds_route_url_from_callsign()
+{
+    TEST_ASSERT_EQUAL_STRING("https://api.adsbdb.com/v0/callsign/IBE303",
+                             buildRouteUrl("IBE303").c_str());
+}
+
+void test_rejects_callsign_with_unsafe_characters()
+{
+    TEST_ASSERT_EQUAL_STRING("", buildRouteUrl("IBE/../x").c_str());
+    TEST_ASSERT_EQUAL_STRING("", buildRouteUrl("AB C").c_str());
+    TEST_ASSERT_EQUAL_STRING("", buildRouteUrl("A?b=1").c_str());
+}
+
+void test_rejects_empty_or_too_long_callsign()
+{
+    TEST_ASSERT_EQUAL_STRING("", buildRouteUrl("").c_str());
+    TEST_ASSERT_EQUAL_STRING("", buildRouteUrl("ABCDEFGHI").c_str());
+}
+
 int main()
 {
     UNITY_BEGIN();
+    RUN_TEST(test_builds_route_url_from_callsign);
+    RUN_TEST(test_rejects_callsign_with_unsafe_characters);
+    RUN_TEST(test_rejects_empty_or_too_long_callsign);
     RUN_TEST(test_parses_known_route);
     RUN_TEST(test_unknown_callsign_returns_nothing);
     RUN_TEST(test_missing_destination_returns_nothing);

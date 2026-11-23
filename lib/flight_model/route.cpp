@@ -2,8 +2,20 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
+#include <cctype>
+
 namespace
 {
+    constexpr size_t MAX_CALLSIGN_LENGTH = 8;
+
+    bool isValidCallsign(const std::string& callsign)
+    {
+        return !callsign.empty() && callsign.size() <= MAX_CALLSIGN_LENGTH &&
+               std::all_of(callsign.begin(), callsign.end(),
+                           [](unsigned char c) { return std::isalnum(c) != 0; });
+    }
+
     JsonDocument buildFilter()
     {
         JsonDocument filter;
@@ -34,4 +46,13 @@ std::optional<Route> parseRoute(const std::string& json)
     }
 
     return Route{flightRoute["airline"]["name"] | "", origin, destination};
+}
+
+std::string buildRouteUrl(const std::string& callsign)
+{
+    if (!isValidCallsign(callsign))
+    {
+        return "";
+    }
+    return "https://api.adsbdb.com/v0/callsign/" + callsign;
 }
