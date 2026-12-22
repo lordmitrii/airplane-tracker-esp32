@@ -14,6 +14,7 @@ public:
 
     void show(const Screen& screen);
     void showPoll(const PollResult& result);
+    void showOverlay(const Screen& screen);
     void refresh();
 
 private:

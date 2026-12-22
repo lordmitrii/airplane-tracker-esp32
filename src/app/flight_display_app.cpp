@@ -85,6 +85,25 @@ void FlightDisplayApp::tick()
         return;
     }
 
+    const int progress = firmwareUpdateProgress();
+    if (progress != OTA_IDLE)
+    {
+        if (progress == OTA_VERIFYING)
+        {
+            display_.showOverlay(messageScreen("UPDATE", "verifying"));
+        }
+        else if (progress == OTA_RESTARTING)
+        {
+            display_.showOverlay(messageScreen("UPDATE", "restarting"));
+        }
+        else
+        {
+            display_.showOverlay(messageScreen("UPDATE", std::to_string(progress) + "%"));
+        }
+        delay(100);
+        return;
+    }
+
     statusMonitor_.update();
 
     if (resetButton_.wasHeld())

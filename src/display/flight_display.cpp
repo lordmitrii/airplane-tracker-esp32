@@ -29,6 +29,11 @@ void FlightDisplay::showPoll(const PollResult& result)
     model_.onPoll(result, toDisplayText(config_.idleText), millis());
 }
 
+void FlightDisplay::showOverlay(const Screen& screen)
+{
+    panel_.render(screen, config_.accentColor, 0);
+}
+
 void FlightDisplay::refresh()
 {
     panel_.render(model_.screen(), config_.accentColor, model_.elapsedMs(millis()));

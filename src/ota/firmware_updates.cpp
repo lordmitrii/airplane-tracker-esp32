@@ -11,6 +11,7 @@
 #include <strings.h>
 
 #include <algorithm>
+#include <atomic>
 #include <ctime>
 #include <cstring>
 #include <string>
@@ -18,6 +19,11 @@
 #include "ota_manifest.h"
 
 #include "ota_config.h"
+
+namespace
+{
+    std::atomic<int> updateProgress{OTA_IDLE};
+}
 
 // Let the application check its own startup before Arduino confirms the OTA slot.
 extern "C" bool verifyRollbackLater()
@@ -82,6 +88,8 @@ namespace
             config.crt_bundle_attach = esp_crt_bundle_attach;
             config.disable_auto_redirect = true;
             config.timeout_ms = REQUEST_TIMEOUT_MS;
+            config.buffer_size = 4096;
+            config.buffer_size_tx = 6144;
             config.user_data = this;
             config.event_handler = recordLocation;
             client_ = esp_http_client_init(&config);
@@ -195,9 +203,12 @@ namespace
             valid = mbedtls_sha256_update(&hash, buffer, count) == 0 &&
                     esp_ota_write(handle, buffer, count) == ESP_OK;
             remaining -= count;
+            updateProgress.store(static_cast<int>(
+                (manifest.size - remaining) * uint64_t{100} / manifest.size));
             delay(1);
         }
 
+        updateProgress.store(OTA_VERIFYING);
         std::array<uint8_t, 32> digest{};
         valid = valid && remaining == 0 && download.complete() &&
                 mbedtls_sha256_finish(&hash, digest.data()) == 0 && digest == manifest.sha256;
@@ -238,9 +249,11 @@ namespace
         }
 
         Serial.printf("ota: downloading revision %lu\r\n", static_cast<unsigned long>(manifest->revision));
+        updateProgress.store(0);
         if (!writeVerifiedImage(*manifest, partition))
         {
             Serial.println("ota: download or image verification failed");
+            updateProgress.store(OTA_IDLE);
             return;
         }
 
@@ -249,11 +262,13 @@ namespace
             esp_ota_set_boot_partition(partition) != ESP_OK)
         {
             Serial.println("ota: could not schedule the verified image");
+            updateProgress.store(OTA_IDLE);
             return;
         }
         history.end();
         Serial.println("ota: verified, restarting");
-        delay(100);
+        updateProgress.store(OTA_RESTARTING);
+        delay(750);
         ESP.restart();
     }
 
@@ -304,5 +319,14 @@ void startFirmwareUpdates(bool startupHealthy)
     }
 #else
     (void)startupHealthy;
+#endif
+}
+
+int firmwareUpdateProgress()
+{
+#if defined(FW_UPDATE_REVISION)
+    return updateProgress.load();
+#else
+    return OTA_IDLE;
 #endif
 }
