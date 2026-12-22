@@ -1,18 +1,21 @@
 # Firmware updates
 
-The release manifest URL is set in `include/ota_config.h`. Build and flash `esp32s3_audio` over USB once to install that URL.
+The ESP32 checks the latest stable GitHub Release every 15 minutes. Keep the repository public for credential-free downloads. The firmware contains both recordings.
 
-For each release, increment `FW_UPDATE_REVISION` in `platformio.ini`, replace either local PCM asset if needed, then build `esp32s3_audio`. Generate the manifest using the same revision:
+## One-time setup
+
+1. If you intend to distribute the recordings, create a GitHub prerelease tagged `audio-inputs` and attach `assets/setup_song.pcm` and `assets/normal_sound.pcm`. Keep it marked as a prerelease. The CI build uses these as inputs.
+2. Build and flash `esp32s3_audio` over USB once to install the GitHub Releases URL.
+
+## Publish a version
 
 ```powershell
-pio run -e esp32s3_audio
-python tools/ota_manifest.py .pio/build/esp32s3_audio/firmware.bin 2 https://updates.example.com/flight-display/firmware-2.bin --output manifest.json
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
-As an alternative to the manual steps above, run `just ota-release` from a terminal with PlatformIO available. It runs the tests, increments the revision, builds, and writes the numbered binary and manifest directly to `ota/`. It restores the previous revision if the build or file generation fails. Use `just flash` for the initial USB install on COM4, or `just flash COM5` to select a different port.
+GitHub Actions runs the native tests, builds the tagged version, and publishes `firmware.bin` and `manifest.json` to that release. Each version component must be between 0 and 999. For example, `v0.1.0` maps to OTA revision 1000. Publish a higher version for each replacement.
 
-For the GitHub release path, commit the new binary and updated manifest together, then push to the configured branch.
+The manifest references the firmware for its exact tag. The updater verifies HTTPS, file size, and SHA-256 before selecting the inactive slot. It skips failed revisions after rollback.
 
-Upload the numbered binary first, then publish the manifest. Serve both files on the same HTTPS origin with a content length and no redirects. The firmware binary contains both songs, so only publish it where you intend those recordings to be available.
-
-The display checks every 15 minutes once it has Wi-Fi and a valid clock. It verifies the image's size and SHA-256 before selecting the inactive OTA slot. Release access is controlled by the HTTPS host. A release that fails to start is skipped after rollback. Publish a higher revision for the replacement.
+`just ota-release` is a local packaging command and does not publish to GitHub.

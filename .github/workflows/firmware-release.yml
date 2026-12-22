@@ -1,0 +1,35 @@
+name: Firmware release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install platformio
+      - run: pio test -e native
+        env:
+          PLATFORMIO_BUILD_DIR: .pio/native-build
+      - name: Fetch audio inputs
+        run: >
+          gh release download audio-inputs
+          --pattern setup_song.pcm --pattern normal_sound.pcm
+          --dir assets
+      - name: Build tagged release
+        run: python tools/tag_release.py "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY"
+      - name: Publish release
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          .pio/github-release/firmware.bin .pio/github-release/manifest.json
+          --verify-tag --generate-notes
