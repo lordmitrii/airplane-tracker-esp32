@@ -313,7 +313,10 @@
                 },
                 "9": {
                   "text": "Brownout"
-                }
+                },
+                "11": {"text": "USB reset"},
+                "12": {"text": "JTAG"},
+                "15": {"text": "CPU lockup"}
               }
             }
           ]
