@@ -5,6 +5,8 @@
 #include <WiFi.h>
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
+#include <esp_ota_ops.h>
+#include <nvs.h>
 
 #include <string>
 
@@ -49,12 +51,21 @@ namespace
                 preferences.getString(TOKEN_KEY, "")};
     }
 
+    StorageUse storageUse()
+    {
+        static const uint32_t firmwareBytes = ESP.getSketchSize();
+        nvs_stats_t nvs{};
+        nvs_get_stats(nullptr, &nvs);
+        return {firmwareBytes, esp_ota_get_running_partition()->size,
+                static_cast<uint32_t>(nvs.used_entries), static_cast<uint32_t>(nvs.total_entries)};
+    }
+
     void send(const Target& target)
     {
         const std::string line = telemetryLine({FW_UPDATE_REVISION, millis() / 1000,
                                                 ESP.getFreeHeap(), ESP.getMinFreeHeap(),
                                                 ESP.getMaxAllocHeap(), WiFi.RSSI(),
-                                                healthCounts()});
+                                                healthCounts(), storageUse()});
 
         esp_http_client_config_t config{};
         config.url = target.url.c_str();

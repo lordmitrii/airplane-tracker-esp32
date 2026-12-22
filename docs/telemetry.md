@@ -23,3 +23,5 @@ All of them start with `plane_tracker_`.
 | `rssi`, `wifi_reconnects` | Wi-Fi signal and reconnects |
 | `fetch_ok`, `fetch_fail`, `fetch_status` | Flight requests and the last failed HTTP status |
 | `ota_fail` | Failed updates |
+| `firmware_bytes`, `slot_bytes` | Firmware size and the size of its update slot |
+| `nvs_used`, `nvs_total` | Used and total entries in settings storage |

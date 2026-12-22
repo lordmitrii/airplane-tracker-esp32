@@ -314,9 +314,15 @@
                 "9": {
                   "text": "Brownout"
                 },
-                "11": {"text": "USB reset"},
-                "12": {"text": "JTAG"},
-                "15": {"text": "CPU lockup"}
+                "11": {
+                  "text": "USB reset"
+                },
+                "12": {
+                  "text": "JTAG"
+                },
+                "15": {
+                  "text": "CPU lockup"
+                }
               }
             }
           ]
@@ -594,6 +600,108 @@
           },
           "expr": "increase(max(plane_tracker_fetch_fail)[5m:1m])",
           "legendFormat": "failed"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "gauge",
+      "title": "Firmware size used of update slot",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.75
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS}"
+          },
+          "expr": "max(plane_tracker_firmware_bytes) / max(plane_tracker_slot_bytes)",
+          "legendFormat": "used"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "gauge",
+      "title": "Settings storage (NVS) used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.75
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS}"
+          },
+          "expr": "max(plane_tracker_nvs_used) / max(plane_tracker_nvs_total)",
+          "legendFormat": "used"
         }
       ]
     }

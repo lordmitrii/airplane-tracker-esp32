@@ -15,6 +15,14 @@ struct HealthCounts
     uint32_t otaFail;
 };
 
+struct StorageUse
+{
+    uint32_t firmwareBytes;
+    uint32_t slotBytes;
+    uint32_t nvsUsed;
+    uint32_t nvsTotal;
+};
+
 struct TelemetrySample
 {
     uint32_t firmware;
@@ -24,6 +32,7 @@ struct TelemetrySample
     uint32_t heapBlock;
     int rssi;
     HealthCounts health;
+    StorageUse storage;
 };
 
 std::string telemetryLine(const TelemetrySample& sample);

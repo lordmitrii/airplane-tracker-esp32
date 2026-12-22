@@ -15,5 +15,9 @@ std::string telemetryLine(const TelemetrySample& sample)
            ",fetch_fail=" + std::to_string(sample.health.fetchFail) +
            ",fetch_status=" + std::to_string(sample.health.fetchStatus) +
            ",wifi_reconnects=" + std::to_string(sample.health.wifiReconnects) +
-           ",ota_fail=" + std::to_string(sample.health.otaFail);
+           ",ota_fail=" + std::to_string(sample.health.otaFail) +
+           ",firmware_bytes=" + std::to_string(sample.storage.firmwareBytes) +
+           ",slot_bytes=" + std::to_string(sample.storage.slotBytes) +
+           ",nvs_used=" + std::to_string(sample.storage.nvsUsed) +
+           ",nvs_total=" + std::to_string(sample.storage.nvsTotal);
 }
