@@ -84,6 +84,35 @@ void LedPanel::render(const Screen& screen, uint32_t accentColor, uint32_t elaps
     matrix_->flipDMABuffer();
 }
 
+void LedPanel::renderUpdate(const char* phase, const std::string& value, int percent, uint32_t accentColor)
+{
+    if (!matrix_)
+    {
+        return;
+    }
+
+    constexpr int BAR_X = 4;
+    constexpr int BAR_Y = 25;
+    constexpr int BAR_WIDTH = SCREEN_WIDTH_PX - 2 * BAR_X;
+    constexpr int BAR_HEIGHT = 3;
+    const int filled = (BAR_WIDTH - 2) * percent / 100;
+    const uint16_t accent = color(accentColor);
+
+    matrix_->clearScreen();
+    const int phaseX = (SCREEN_WIDTH_PX - textWidth(phase, TextSize::Small)) / 2;
+    drawText(phase, TextSize::Small, phaseX, 3, accent);
+    const int valueX = (SCREEN_WIDTH_PX - textWidth(value, TextSize::Normal)) / 2;
+    drawText(value, TextSize::Normal, valueX, 13, color(PRIMARY_COLOR));
+
+    matrix_->fillRoundRect(BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT, 1,
+                          color((accentColor & 0xE0E0E0) >> 3));
+    if (filled > 0)
+    {
+        matrix_->drawFastHLine(BAR_X + 1, BAR_Y + 1, filled, accent);
+    }
+    matrix_->flipDMABuffer();
+}
+
 void LedPanel::drawText(const std::string& text, TextSize size, int x, int y, uint16_t textColor)
 {
     const bool isSmall = size == TextSize::Small;

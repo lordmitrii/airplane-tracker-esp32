@@ -28,7 +28,8 @@ namespace
 
     std::optional<Settings> runPortal(NvsSettingsStore& store, WiFiManager& wifiManager,
                                       const std::optional<Settings>& saved,
-                                      const PortalListener& onPortalOpen)
+                                      const PortalListener& onPortalOpen,
+                                      const std::function<void()>& onPortalTick)
     {
         const bool hasSavedLocation = saved.has_value();
         const std::string hint = hasSavedLocation ? KEEP_CURRENT_HINT : "";
@@ -50,6 +51,7 @@ namespace
         wifiManager.setDebugOutput(false);
         wifiManager.setConnectTimeout(CONNECT_TIMEOUT_SECONDS);
         wifiManager.setConfigPortalTimeout(PORTAL_TIMEOUT_SECONDS);
+        wifiManager.setConfigPortalBlocking(false);
         wifiManager.setSaveConfigCallback([&portalSaved] { portalSaved = true; });
         wifiManager.setAPCallback(
             [&onPortalOpen](WiFiManager*)
@@ -62,7 +64,13 @@ namespace
         wifiManager.addParameter(&longitudeField);
         wifiManager.addParameter(&radiusField);
 
-        const bool connected = wifiManager.startConfigPortal(ACCESS_POINT_NAME);
+        bool connected = wifiManager.startConfigPortal(ACCESS_POINT_NAME);
+        while (!connected && wifiManager.getConfigPortalActive())
+        {
+            onPortalTick();
+            connected = wifiManager.process();
+            delay(10);
+        }
         if (!connected || !portalSaved)
         {
             Serial.println("setup was not completed");
@@ -90,7 +98,8 @@ namespace
     }
 }  // namespace
 
-std::optional<Settings> provisionDevice(NvsSettingsStore& store, const PortalListener& onPortalOpen)
+std::optional<Settings> provisionDevice(NvsSettingsStore& store, const PortalListener& onPortalOpen,
+                                        const std::function<void()>& onPortalTick)
 {
     const std::optional<Settings> saved = store.load();
     const bool setupRequested = store.consumeSetupRequest();
@@ -101,5 +110,5 @@ std::optional<Settings> provisionDevice(NvsSettingsStore& store, const PortalLis
     {
         return saved;
     }
-    return runPortal(store, wifiManager, saved, onPortalOpen);
+    return runPortal(store, wifiManager, saved, onPortalOpen, onPortalTick);
 }

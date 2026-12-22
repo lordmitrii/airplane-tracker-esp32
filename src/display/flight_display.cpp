@@ -1,6 +1,7 @@
 #include "display/flight_display.h"
 
 #include <Arduino.h>
+#include <algorithm>
 
 bool FlightDisplay::begin()
 {
@@ -15,7 +16,18 @@ bool FlightDisplay::begin()
 void FlightDisplay::apply(const RemoteConfig& config)
 {
     config_ = config;
-    panel_.setBrightness(config_.brightness);
+    panel_.setBrightness(manualBrightness_ < 0 ? config_.brightness : manualBrightness_);
+}
+
+void FlightDisplay::adjustBrightness(int steps)
+{
+    if (steps == 0)
+    {
+        return;
+    }
+    const int current = manualBrightness_ < 0 ? config_.brightness : manualBrightness_;
+    manualBrightness_ = std::clamp(current + std::clamp(steps, -20, 20) * 5, 5, 100);
+    panel_.setBrightness(manualBrightness_);
 }
 
 void FlightDisplay::show(const Screen& screen)
@@ -29,9 +41,9 @@ void FlightDisplay::showPoll(const PollResult& result)
     model_.onPoll(result, toDisplayText(config_.idleText), millis());
 }
 
-void FlightDisplay::showOverlay(const Screen& screen)
+void FlightDisplay::showUpdate(const char* phase, const std::string& value, int percent)
 {
-    panel_.render(screen, config_.accentColor, 0);
+    panel_.renderUpdate(phase, value, percent, config_.accentColor);
 }
 
 void FlightDisplay::refresh()

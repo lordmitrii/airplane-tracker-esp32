@@ -11,14 +11,16 @@ class FlightDisplay
 public:
     bool begin();
     void apply(const RemoteConfig& config);
+    void adjustBrightness(int steps);
 
     void show(const Screen& screen);
     void showPoll(const PollResult& result);
-    void showOverlay(const Screen& screen);
+    void showUpdate(const char* phase, const std::string& value, int percent);
     void refresh();
 
 private:
     LedPanel panel_;
     DisplayModel model_;
     RemoteConfig config_ = defaultRemoteConfig();
+    int manualBrightness_ = -1;
 };

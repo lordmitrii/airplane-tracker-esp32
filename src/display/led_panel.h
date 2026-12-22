@@ -16,6 +16,7 @@ public:
     bool begin();
     void setBrightness(int percent);
     void render(const Screen& screen, uint32_t accentColor, uint32_t elapsedMs);
+    void renderUpdate(const char* phase, const std::string& value, int percent, uint32_t accentColor);
 
 private:
     void drawText(const std::string& text, TextSize size, int x, int y, uint16_t color);

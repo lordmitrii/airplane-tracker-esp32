@@ -52,6 +52,15 @@ void FlightDisplayApp::begin()
         {
             display_.show(setupScreen(accessPointName));
             startSetupAudio();
+        },
+        [this]()
+        {
+            const int steps = takeBrightnessSteps();
+            if (steps != 0)
+            {
+                display_.adjustBrightness(steps);
+                display_.refresh();
+            }
         });
     stopSetupAudio();
     if (!settings)
@@ -74,7 +83,7 @@ void FlightDisplayApp::begin()
         settings->lat, settings->lon, settings->radiusNm, {Provider::AdsbFi, Provider::AdsbLol}};
     tracker_.emplace(trackerConfig, http_, systemClock_);
     startNormalAudio();
-    display_.refresh();
+    display_.show(idleScreen(toDisplayText(configSync_->config().idleText)));
     startFirmwareUpdates(displayReady);
 }
 
@@ -85,22 +94,23 @@ void FlightDisplayApp::tick()
         return;
     }
 
+    display_.adjustBrightness(takeBrightnessSteps());
     const int progress = firmwareUpdateProgress();
     if (progress != OTA_IDLE)
     {
         if (progress == OTA_VERIFYING)
         {
-            display_.showOverlay(messageScreen("UPDATE", "verifying"));
+            display_.showUpdate("CHECKING IMAGE", "VERIFY", 100);
         }
         else if (progress == OTA_RESTARTING)
         {
-            display_.showOverlay(messageScreen("UPDATE", "restarting"));
+            display_.showUpdate("UPDATE READY", "RESTART", 100);
         }
         else
         {
-            display_.showOverlay(messageScreen("UPDATE", std::to_string(progress) + "%"));
+            display_.showUpdate("SYNCING", std::to_string(progress) + "%", progress);
         }
-        delay(100);
+        delay(40);
         return;
     }
 

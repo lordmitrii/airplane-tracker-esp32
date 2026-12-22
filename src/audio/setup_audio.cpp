@@ -38,9 +38,7 @@ namespace
     constexpr uint8_t KEY_MASK = K1 | K2 | K3;
     constexpr uint32_t KEY_DEBOUNCE_MS = 50;
     constexpr float INITIAL_VOLUME_DB = -12.0f;
-    constexpr float VOLUME_STEP_DB = 3.0f;
-    constexpr float MIN_VOLUME_DB = -36.0f;
-    constexpr float MAX_VOLUME_DB = -6.0f;
+    std::atomic<int> brightnessSteps{0};
     constexpr uint32_t TRIPLE_PRESS_WINDOW_MS = 1500;
 
     enum class AudioMode { Idle, Setup, Normal };
@@ -123,43 +121,14 @@ namespace
         bool hasBaseline_ = false;
     };
 
-    class SetupAudioControls
+    void recordBrightnessPress(uint8_t pressed)
     {
-    public:
-        void handle(ESP32ES8311& codec, uint8_t newlyPressed)
+        const int steps = ((pressed & K1) != 0) - ((pressed & K3) != 0);
+        if (steps != 0)
         {
-            switch (newlyPressed)
-            {
-                case K1:
-                    changeVolume(codec, VOLUME_STEP_DB);
-                    break;
-                case K2:
-                    if (codec.setMuted(!muted_))
-                    {
-                        muted_ = !muted_;
-                        Serial.println(muted_ ? "setup audio: muted" : "setup audio: unmuted");
-                    }
-                    break;
-                case K3:
-                    changeVolume(codec, -VOLUME_STEP_DB);
-                    break;
-            }
+            brightnessSteps.fetch_add(steps);
         }
-
-    private:
-        void changeVolume(ESP32ES8311& codec, float deltaDb)
-        {
-            const float volume = std::clamp(volumeDb_ + deltaDb, MIN_VOLUME_DB, MAX_VOLUME_DB);
-            if (volume != volumeDb_ && codec.setVolumeDb(volume))
-            {
-                volumeDb_ = volume;
-                Serial.printf("setup audio: volume %.0f dB\r\n", volumeDb_);
-            }
-        }
-
-        float volumeDb_ = INITIAL_VOLUME_DB;
-        bool muted_ = false;
-    };
+    }
 
     bool configureWheel()
     {
@@ -199,7 +168,7 @@ namespace
         digitalWrite(AMP_ENABLE, HIGH);
         Serial.println(mode == AudioMode::Setup ? "setup audio: playing" : "normal audio: playing");
         WheelButtons buttons;
-        SetupAudioControls controls;
+        bool muted = false;
         const uint8_t* sample = first;
         bool writeFailed = false;
         while (audioMode.load() == mode)
@@ -221,9 +190,15 @@ namespace
                 }
                 sample = first;
             }
-            if (mode == AudioMode::Setup && keysReady)
+            if (keysReady)
             {
-                controls.handle(codec, buttons.pressedEdges());
+                const uint8_t pressed = buttons.pressedEdges();
+                recordBrightnessPress(pressed);
+                if (mode == AudioMode::Setup && (pressed & K2) && codec.setMuted(!muted))
+                {
+                    muted = !muted;
+                    Serial.println(muted ? "setup audio: muted" : "setup audio: unmuted");
+                }
             }
         }
 
@@ -271,7 +246,9 @@ namespace
                 delay(1000);
                 continue;
             }
-            if (buttons.pressedEdges() & K2)
+            const uint8_t pressed = buttons.pressedEdges();
+            recordBrightnessPress(pressed);
+            if (pressed & K2)
             {
                 const uint32_t now = millis();
                 if (pressCount == 0 || now - firstPressAt > TRIPLE_PRESS_WINDOW_MS)
@@ -281,7 +258,7 @@ namespace
                 }
                 if (++pressCount == 3)
                 {
-                    playPoweredClip(normalSoundStart, normalSoundEnd, AudioMode::Normal, false);
+                    playPoweredClip(normalSoundStart, normalSoundEnd, AudioMode::Normal, keysReady);
                     buttons = WheelButtons{};
                     pressCount = 0;
                 }
@@ -298,15 +275,26 @@ namespace
             delay(1000);
         }
 
-        const bool keysReady = configureWheel();
+        bool keysReady = configureWheel();
         if (audioMode.load() == AudioMode::Setup)
         {
             playPoweredClip(songStart, songEnd, AudioMode::Setup, keysReady);
         }
 
+        WheelButtons setupButtons;
         while (audioMode.load() != AudioMode::Normal)
         {
-            delay(50);
+            if (!keysReady)
+            {
+                keysReady = configureWheel();
+                delay(1000);
+                continue;
+            }
+            if (audioMode.load() == AudioMode::Setup)
+            {
+                recordBrightnessPress(setupButtons.pressedEdges());
+            }
+            delay(10);
         }
         watchNormalButtons(keysReady);
     }
@@ -345,5 +333,14 @@ void stopSetupAudio()
 {
 #if defined(SETUP_AUDIO)
     audioMode.store(AudioMode::Idle);
+#endif
+}
+
+int takeBrightnessSteps()
+{
+#if defined(SETUP_AUDIO)
+    return brightnessSteps.exchange(0);
+#else
+    return 0;
 #endif
 }

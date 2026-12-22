@@ -8,4 +8,5 @@
 
 using PortalListener = std::function<void(const char* accessPointName)>;
 
-std::optional<Settings> provisionDevice(NvsSettingsStore& store, const PortalListener& onPortalOpen);
+std::optional<Settings> provisionDevice(NvsSettingsStore& store, const PortalListener& onPortalOpen,
+                                        const std::function<void()>& onPortalTick);
