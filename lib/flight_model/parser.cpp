@@ -35,18 +35,21 @@ namespace
         plane["alt_baro"] = true;
         plane["lat"] = true;
         plane["lon"] = true;
+        plane["desc"] = true;
+        plane["baro_rate"] = true;
+        plane["geom_rate"] = true;
         return filter;
     }
 }  // namespace
 
-std::vector<Aircraft> parseAircraft(const std::string& json)
+std::optional<std::vector<Aircraft>> parseAircraft(ByteSource& json)
 {
     JsonDocument document;
     const DeserializationError error =
         deserializeJson(document, json, DeserializationOption::Filter(buildFilter()));
-    if (error)
+    if (error || !document["ac"].is<JsonArrayConst>())
     {
-        return {};
+        return std::nullopt;
     }
 
     const JsonArrayConst planes = document["ac"];
@@ -68,6 +71,8 @@ std::vector<Aircraft> parseAircraft(const std::string& json)
             isGround(altitude),
             plane["lat"].as<double>(),
             plane["lon"].as<double>(),
+            trim(plane["desc"] | ""),
+            plane["baro_rate"] | (plane["geom_rate"] | 0),
         });
     }
     return aircraft;

@@ -10,4 +10,6 @@ struct Aircraft
     bool onGround;
     double lat;
     double lon;
+    std::string description;
+    int verticalRateFpm;
 };

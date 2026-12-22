@@ -1,5 +1,3 @@
-// Expects three globals defined before this file: `limits`, `hasSavedLocation` and `crestUrl`.
-
 var CONNECT_WAIT_MS = 25000;
 var REACH_CHECK_TIMEOUT_MS = 5000;
 
@@ -58,8 +56,8 @@ function setupCoordinatePaste() {
     return;
   }
 
-  latitude.addEventListener('input', function () {
-    var pair = latitude.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+  latitude.addEventListener('change', function () {
+    var pair = latitude.value.match(/^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/);
     if (pair) {
       latitude.value = pair[1];
       longitude.value = pair[2];

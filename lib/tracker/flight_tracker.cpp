@@ -12,6 +12,23 @@ namespace
 
     constexpr int PROVIDER_FAILURE_THRESHOLD = 3;
     constexpr uint32_t PREFERRED_PROVIDER_RETRY_MS = 5 * 60 * 1000;
+
+    struct RouteLookup
+    {
+        std::optional<Route> route;
+        bool isDefinitive;
+    };
+
+    RouteLookup requestRoute(HttpGetter& http, const std::string& url,
+                             std::optional<Route> (*parse)(const std::string&))
+    {
+        const HttpResponse response = http.get(url);
+        if (response.status == HTTP_STATUS_OK)
+        {
+            return {parse(response.body), true};
+        }
+        return {std::nullopt, response.status == HTTP_STATUS_NOT_FOUND};
+    }
 }  // namespace
 
 FlightTracker::FlightTracker(const TrackerConfig& config, HttpGetter& http, const Clock& clock)
@@ -48,12 +65,13 @@ bool FlightTracker::isPollDue(Provider provider, uint32_t nowMs) const
 PollResult FlightTracker::pollNearestAircraft(Provider provider)
 {
     const std::string url = buildNearbyUrl(provider, config_.lat, config_.lon, config_.radiusNm);
-    const HttpResponse response = http_.get(url);
+    std::optional<std::vector<Aircraft>> aircraft;
 
     PollResult result;
     result.provider = provider;
-    result.httpStatus = response.status;
-    if (response.status != HTTP_STATUS_OK)
+    result.httpStatus = http_.stream(url, [&aircraft](ByteSource& body)
+                                     { aircraft = parseAircraft(body); });
+    if (!aircraft)
     {
         selector_.recordFailure(clock_.nowMs());
         result.status = PollStatus::RequestFailed;
@@ -61,9 +79,8 @@ PollResult FlightTracker::pollNearestAircraft(Provider provider)
     }
     selector_.recordSuccess();
 
-    const auto aircraft = parseAircraft(response.body);
-    result.aircraftCount = aircraft.size();
-    result.nearest = findNearestAirborne(aircraft, config_.lat, config_.lon);
+    result.aircraftCount = aircraft->size();
+    result.nearest = findNearestAirborne(*aircraft, config_.lat, config_.lon);
     if (!result.nearest)
     {
         result.status = PollStatus::NothingAirborne;
@@ -98,22 +115,21 @@ std::optional<Route> FlightTracker::fetchRoute(const std::string& callsign, uint
         return std::nullopt;
     }
 
-    const HttpResponse response = http_.get(url);
-    if (response.status == HTTP_STATUS_OK)
+    const RouteLookup primary = requestRoute(http_, url, parseRoute);
+    RouteLookup answer = primary;
+    const std::string fallbackUrl = buildFallbackRouteUrl(callsign);
+    if (!primary.route && !fallbackUrl.empty())
     {
-        const auto route = parseRoute(response.body);
-        if (route)
-        {
-            routeCache_.putRoute(callsign, *route, nowMs);
-            return route;
-        }
+        answer = requestRoute(http_, fallbackUrl, parseFallbackRoute);
     }
 
-    const bool isDefinitelyUnknown =
-        response.status == HTTP_STATUS_OK || response.status == HTTP_STATUS_NOT_FOUND;
-    if (isDefinitelyUnknown)
+    if (answer.route)
+    {
+        routeCache_.putRoute(callsign, *answer.route, nowMs);
+    }
+    else if (primary.isDefinitive && answer.isDefinitive)
     {
         routeCache_.putUnknown(callsign, nowMs);
     }
-    return std::nullopt;
+    return answer.route;
 }

@@ -27,7 +27,8 @@ namespace
     }
 
     std::optional<Settings> runPortal(NvsSettingsStore& store, WiFiManager& wifiManager,
-                                      const std::optional<Settings>& saved)
+                                      const std::optional<Settings>& saved,
+                                      const PortalListener& onPortalOpen)
     {
         const bool hasSavedLocation = saved.has_value();
         const std::string hint = hasSavedLocation ? KEEP_CURRENT_HINT : "";
@@ -50,8 +51,12 @@ namespace
         wifiManager.setConnectTimeout(CONNECT_TIMEOUT_SECONDS);
         wifiManager.setConfigPortalTimeout(PORTAL_TIMEOUT_SECONDS);
         wifiManager.setSaveConfigCallback([&portalSaved] { portalSaved = true; });
-        wifiManager.setAPCallback([](WiFiManager*)
-                                  { Serial.printf("setup portal open: join %s\r\n", ACCESS_POINT_NAME); });
+        wifiManager.setAPCallback(
+            [&onPortalOpen](WiFiManager*)
+            {
+                Serial.printf("setup portal open: join %s\r\n", ACCESS_POINT_NAME);
+                onPortalOpen(ACCESS_POINT_NAME);
+            });
         wifiManager.addParameter(&introText);
         wifiManager.addParameter(&latitudeField);
         wifiManager.addParameter(&longitudeField);
@@ -85,7 +90,7 @@ namespace
     }
 }  // namespace
 
-std::optional<Settings> provisionDevice(NvsSettingsStore& store)
+std::optional<Settings> provisionDevice(NvsSettingsStore& store, const PortalListener& onPortalOpen)
 {
     const std::optional<Settings> saved = store.load();
     const bool setupRequested = store.consumeSetupRequest();
@@ -96,5 +101,5 @@ std::optional<Settings> provisionDevice(NvsSettingsStore& store)
     {
         return saved;
     }
-    return runPortal(store, wifiManager, saved);
+    return runPortal(store, wifiManager, saved, onPortalOpen);
 }

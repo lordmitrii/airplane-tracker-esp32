@@ -8,6 +8,8 @@
 namespace
 {
     constexpr size_t MAX_CALLSIGN_LENGTH = 8;
+    constexpr size_t IATA_CODE_LENGTH = 3;
+    constexpr size_t FALLBACK_FOLDER_LENGTH = 2;
 
     bool isValidCallsign(const std::string& callsign)
     {
@@ -55,4 +57,40 @@ std::string buildRouteUrl(const std::string& callsign)
         return "";
     }
     return "https://api.adsbdb.com/v0/callsign/" + callsign;
+}
+
+std::optional<Route> parseFallbackRoute(const std::string& json)
+{
+    JsonDocument filter;
+    filter["_airport_codes_iata"] = true;
+
+    JsonDocument document;
+    if (deserializeJson(document, json, DeserializationOption::Filter(filter)))
+    {
+        return std::nullopt;
+    }
+
+    const std::string codes = document["_airport_codes_iata"] | "";
+    const size_t firstDash = codes.find('-');
+    if (firstDash != IATA_CODE_LENGTH)
+    {
+        return std::nullopt;
+    }
+
+    const std::string destination = codes.substr(codes.rfind('-') + 1);
+    if (destination.size() != IATA_CODE_LENGTH)
+    {
+        return std::nullopt;
+    }
+    return Route{"", codes.substr(0, firstDash), destination};
+}
+
+std::string buildFallbackRouteUrl(const std::string& callsign)
+{
+    if (!isValidCallsign(callsign) || callsign.size() < FALLBACK_FOLDER_LENGTH)
+    {
+        return "";
+    }
+    return "https://vrs-standing-data.adsb.lol/routes/" +
+           callsign.substr(0, FALLBACK_FOLDER_LENGTH) + "/" + callsign + ".json";
 }

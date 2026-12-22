@@ -12,8 +12,12 @@ namespace
 
         if (result.route)
         {
-            Serial.printf("  %s > %s (%s)", result.route->originIata.c_str(),
-                          result.route->destinationIata.c_str(), result.route->airline.c_str());
+            Serial.printf("  %s > %s", result.route->originIata.c_str(),
+                          result.route->destinationIata.c_str());
+            if (!result.route->airline.empty())
+            {
+                Serial.printf(" (%s)", result.route->airline.c_str());
+            }
         }
         Serial.println();
     }
@@ -26,7 +30,7 @@ void logPollResult(const PollResult& result)
     case PollStatus::NotDue:
         break;
     case PollStatus::RequestFailed:
-        Serial.printf("[%s] aircraft request returned %d\r\n", providerName(result.provider),
+        Serial.printf("[%s] no aircraft data, status %d\r\n", providerName(result.provider),
                       result.httpStatus);
         break;
     case PollStatus::NothingAirborne:

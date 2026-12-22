@@ -14,6 +14,18 @@ namespace
       ],
       "total": 5
     })json";
+
+    std::vector<Aircraft> parse(const std::string& json)
+    {
+        StringSource source(json);
+        return parseAircraft(source).value_or(std::vector<Aircraft>{});
+    }
+
+    bool isRejected(const std::string& json)
+    {
+        StringSource source(json);
+        return !parseAircraft(source).has_value();
+    }
 }  // namespace
 
 void setUp() {}
@@ -21,13 +33,13 @@ void tearDown() {}
 
 void test_trims_callsign_padding()
 {
-    const auto aircraft = parseAircraft(SAMPLE);
+    const auto aircraft = parse(SAMPLE);
     TEST_ASSERT_EQUAL_STRING("AEA057", aircraft.at(0).callsign.c_str());
 }
 
 void test_reads_type_altitude_and_position()
 {
-    const auto plane = parseAircraft(SAMPLE).at(0);
+    const auto plane = parse(SAMPLE).at(0);
     TEST_ASSERT_EQUAL_STRING("B789", plane.type.c_str());
     TEST_ASSERT_EQUAL(17875, plane.altitudeFt);
     TEST_ASSERT_FALSE(plane.onGround);
@@ -37,17 +49,17 @@ void test_reads_type_altitude_and_position()
 
 void test_marks_ground_altitude_as_on_ground()
 {
-    TEST_ASSERT_TRUE(parseAircraft(SAMPLE).at(1).onGround);
+    TEST_ASSERT_TRUE(parse(SAMPLE).at(1).onGround);
 }
 
 void test_missing_callsign_becomes_empty()
 {
-    TEST_ASSERT_EQUAL_STRING("", parseAircraft(SAMPLE).at(2).callsign.c_str());
+    TEST_ASSERT_EQUAL_STRING("", parse(SAMPLE).at(2).callsign.c_str());
 }
 
 void test_skips_planes_without_position()
 {
-    const auto aircraft = parseAircraft(SAMPLE);
+    const auto aircraft = parse(SAMPLE);
     TEST_ASSERT_EQUAL(4, aircraft.size());
     for (const auto& plane : aircraft)
     {
@@ -57,12 +69,24 @@ void test_skips_planes_without_position()
 
 void test_missing_type_becomes_empty()
 {
-    TEST_ASSERT_EQUAL_STRING("", parseAircraft(SAMPLE).at(3).type.c_str());
+    TEST_ASSERT_EQUAL_STRING("", parse(SAMPLE).at(3).type.c_str());
 }
 
-void test_invalid_json_returns_empty_list()
+void test_broken_data_is_rejected()
 {
-    TEST_ASSERT_TRUE(parseAircraft("not json").empty());
+    TEST_ASSERT_TRUE(isRejected("not json"));
+    TEST_ASSERT_TRUE(isRejected(""));
+    TEST_ASSERT_TRUE(isRejected(R"({"total": 0})"));
+}
+
+void test_data_cut_short_is_rejected()
+{
+    TEST_ASSERT_TRUE(isRejected(std::string(SAMPLE).substr(0, 200)));
+}
+
+void test_an_empty_sky_is_not_an_error()
+{
+    TEST_ASSERT_FALSE(isRejected(R"({"ac": []})"));
 }
 
 int main()
@@ -74,6 +98,8 @@ int main()
     RUN_TEST(test_missing_callsign_becomes_empty);
     RUN_TEST(test_skips_planes_without_position);
     RUN_TEST(test_missing_type_becomes_empty);
-    RUN_TEST(test_invalid_json_returns_empty_list);
+    RUN_TEST(test_broken_data_is_rejected);
+    RUN_TEST(test_data_cut_short_is_rejected);
+    RUN_TEST(test_an_empty_sky_is_not_an_error);
     return UNITY_END();
 }

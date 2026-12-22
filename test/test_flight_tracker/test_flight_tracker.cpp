@@ -306,9 +306,63 @@ void test_failed_retry_goes_straight_back_to_the_fallback()
     TEST_ASSERT_TRUE(afterwards.provider == Provider::AdsbLol);
 }
 
+void test_asks_the_fallback_when_the_route_database_has_nothing()
+{
+    const std::string fallbackUrl = buildFallbackRouteUrl("IBE303");
+    http.responses[NEARBY_URL] = {HTTP_STATUS_OK, AIRBORNE_AIRCRAFT};
+    http.responses[ROUTE_URL] = {HTTP_STATUS_NOT_FOUND, UNKNOWN_ROUTE};
+    http.responses[fallbackUrl] = {HTTP_STATUS_OK, R"({"_airport_codes_iata":"MAD-BOG"})"};
+    FlightTracker tracker(CONFIG, http, systemClock);
+
+    const PollResult result = tracker.update();
+
+    TEST_ASSERT_TRUE(result.route.has_value());
+    TEST_ASSERT_EQUAL_STRING("BOG", result.route->destinationIata.c_str());
+}
+
+void test_does_not_ask_the_fallback_when_the_route_is_found()
+{
+    http.responses[NEARBY_URL] = {HTTP_STATUS_OK, AIRBORNE_AIRCRAFT};
+    http.responses[ROUTE_URL] = {HTTP_STATUS_OK, KNOWN_ROUTE};
+    FlightTracker tracker(CONFIG, http, systemClock);
+
+    tracker.update();
+
+    TEST_ASSERT_EQUAL(0, http.requestCount(buildFallbackRouteUrl("IBE303")));
+}
+
+void test_network_error_on_the_fallback_is_not_remembered()
+{
+    const std::string fallbackUrl = buildFallbackRouteUrl("IBE303");
+    http.responses[NEARBY_URL] = {HTTP_STATUS_OK, AIRBORNE_AIRCRAFT};
+    http.responses[ROUTE_URL] = {HTTP_STATUS_NOT_FOUND, UNKNOWN_ROUTE};
+    http.responses[fallbackUrl] = {-1, ""};
+    FlightTracker tracker(CONFIG, http, systemClock);
+
+    tracker.update();
+    systemClock.now = POLL_INTERVAL_MS;
+    tracker.update();
+
+    TEST_ASSERT_EQUAL(2, http.requestCount(fallbackUrl));
+}
+
+void test_data_cut_short_is_a_failure_and_not_an_empty_sky()
+{
+    http.responses[NEARBY_URL] = {HTTP_STATUS_OK, R"({"ac":[{"flight":"IBE3)"};
+    FlightTracker tracker(CONFIG, http, systemClock);
+
+    const PollResult result = tracker.update();
+
+    TEST_ASSERT_TRUE(result.status == PollStatus::RequestFailed);
+}
+
 int main()
 {
     UNITY_BEGIN();
+    RUN_TEST(test_data_cut_short_is_a_failure_and_not_an_empty_sky);
+    RUN_TEST(test_asks_the_fallback_when_the_route_database_has_nothing);
+    RUN_TEST(test_does_not_ask_the_fallback_when_the_route_is_found);
+    RUN_TEST(test_network_error_on_the_fallback_is_not_remembered);
     RUN_TEST(test_switches_to_the_fallback_provider_after_repeated_failures);
     RUN_TEST(test_fallback_provider_is_polled_at_its_own_interval);
     RUN_TEST(test_returns_to_the_preferred_provider_when_it_recovers);

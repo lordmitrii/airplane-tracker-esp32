@@ -1,8 +1,9 @@
 #pragma once
 
-#include <string>
+#include <optional>
 #include <vector>
 
 #include "aircraft.h"
+#include "byte_source.h"
 
-std::vector<Aircraft> parseAircraft(const std::string& json);
+std::optional<std::vector<Aircraft>> parseAircraft(ByteSource& json);

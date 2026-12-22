@@ -13,3 +13,7 @@ struct Route
 std::optional<Route> parseRoute(const std::string& json);
 
 std::string buildRouteUrl(const std::string& callsign);
+
+std::optional<Route> parseFallbackRoute(const std::string& json);
+
+std::string buildFallbackRouteUrl(const std::string& callsign);
