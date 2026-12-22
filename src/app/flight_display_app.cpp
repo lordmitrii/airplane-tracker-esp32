@@ -9,6 +9,7 @@
 #include "diagnostics/poll_log.h"
 #include "net/provisioning.h"
 #include "net/wifi_connection.h"
+#include "ota/firmware_updates.h"
 
 #ifndef REMOTE_CONFIG_URL
 #define REMOTE_CONFIG_URL ""
@@ -38,7 +39,8 @@ void FlightDisplayApp::begin()
     logResetReason();
     resetButton_.begin();
 
-    if (!display_.begin())
+    const bool displayReady = display_.begin();
+    if (!displayReady)
     {
         Serial.println("panel init failed");
     }
@@ -72,6 +74,8 @@ void FlightDisplayApp::begin()
         settings->lat, settings->lon, settings->radiusNm, {Provider::AdsbFi, Provider::AdsbLol}};
     tracker_.emplace(trackerConfig, http_, systemClock_);
     startNormalAudio();
+    display_.refresh();
+    startFirmwareUpdates(displayReady);
 }
 
 void FlightDisplayApp::tick()
