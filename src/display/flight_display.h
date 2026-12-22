@@ -19,8 +19,12 @@ public:
     void refresh();
 
 private:
+    void saveBrightness();
+
     LedPanel panel_;
     DisplayModel model_;
     RemoteConfig config_ = defaultRemoteConfig();
     int manualBrightness_ = -1;
+    bool brightnessUnsaved_ = false;
+    uint32_t brightnessChangedMs_ = 0;
 };
