@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 
+#include "telemetry/health.h"
+
 namespace
 {
     constexpr uint32_t CONNECT_TIMEOUT_MS = 20000;
@@ -42,6 +44,7 @@ bool ensureWifiConnected()
     if (connectWithSavedCredentials())
     {
         Serial.println("wifi connected");
+        countWifiReconnect();
         failedAttempts = 0;
         return true;
     }
@@ -51,6 +54,7 @@ bool ensureWifiConnected()
     if (failedAttempts >= MAX_FAILED_ATTEMPTS_BEFORE_RESTART)
     {
         Serial.println("restarting to retry setup");
+        saveRestartCause(RestartCause::WifiFailed);
         ESP.restart();
     }
     return false;

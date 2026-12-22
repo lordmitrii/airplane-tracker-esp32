@@ -10,6 +10,8 @@
 #include "net/provisioning.h"
 #include "net/wifi_connection.h"
 #include "ota/firmware_updates.h"
+#include "telemetry/health.h"
+#include "telemetry/telemetry.h"
 
 #ifndef REMOTE_CONFIG_URL
 #define REMOTE_CONFIG_URL ""
@@ -37,6 +39,8 @@ void FlightDisplayApp::begin()
 {
     Serial.begin(115200);
     logResetReason();
+    recordBoot();
+    saveTelemetryConfig();
     resetButton_.begin();
 
     const bool displayReady = display_.begin();
@@ -68,6 +72,7 @@ void FlightDisplayApp::begin()
         Serial.println("setup incomplete, restarting");
         display_.show(messageScreen("NOT SET UP", "restarting"));
         delay(RESTART_DELAY_MS);
+        saveRestartCause(RestartCause::SetupIncomplete);
         ESP.restart();
         return;
     }
@@ -85,6 +90,7 @@ void FlightDisplayApp::begin()
     startNormalAudio();
     display_.show(idleScreen(toDisplayText(configSync_->config().idleText)));
     startFirmwareUpdates(displayReady);
+    startTelemetry();
 }
 
 void FlightDisplayApp::tick()
@@ -150,6 +156,10 @@ void FlightDisplayApp::syncConfig()
 void FlightDisplayApp::pollFlights()
 {
     const PollResult result = tracker_->update();
+    if (result.status != PollStatus::NotDue)
+    {
+        countFetch(result.status != PollStatus::RequestFailed, result.httpStatus);
+    }
     logPollResult(result);
     display_.showPoll(result);
 }

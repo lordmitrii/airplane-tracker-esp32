@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include "telemetry/health.h"
+
 namespace
 {
     constexpr uint32_t RELEASE_TIMEOUT_MS = 10000;
@@ -13,6 +15,7 @@ void restartIntoSetup(NvsSettingsStore& store, const ResetButton& button)
     store.requestSetup();
 
     button.waitUntilReleased(RELEASE_TIMEOUT_MS);
+    saveRestartCause(RestartCause::ResetButton);
     ESP.restart();
     while (true)
     {

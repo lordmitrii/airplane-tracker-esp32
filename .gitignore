@@ -9,6 +9,7 @@ assets/normal_sound.pcm
 
 # Secrets
 include/secrets.h
+include/telemetry_config.h
 *.pem
 *.key
 

@@ -7,7 +7,7 @@ build:
     pio run -e esp32s3_audio
 
 flash port="COM4":
-    pio run -e esp32s3_audio -t upload --upload-port {{port}}
+    python tools/flash.py {{port}}
 
 [env("PLATFORMIO_BUILD_DIR", ".pio/native-build")]
 test:

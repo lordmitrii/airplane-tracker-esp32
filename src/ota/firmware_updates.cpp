@@ -1,5 +1,7 @@
 #include "ota/firmware_updates.h"
 
+#include "firmware_revision.h"
+
 #if defined(FW_UPDATE_REVISION)
 #include <Arduino.h>
 #include <Preferences.h>
@@ -19,6 +21,7 @@
 #include "ota_manifest.h"
 
 #include "ota_config.h"
+#include "telemetry/health.h"
 
 namespace
 {
@@ -253,6 +256,7 @@ namespace
         if (!writeVerifiedImage(*manifest, partition))
         {
             Serial.println("ota: download or image verification failed");
+            countOtaFailure();
             updateProgress.store(OTA_IDLE);
             return;
         }
@@ -262,6 +266,7 @@ namespace
             esp_ota_set_boot_partition(partition) != ESP_OK)
         {
             Serial.println("ota: could not schedule the verified image");
+            countOtaFailure();
             updateProgress.store(OTA_IDLE);
             return;
         }
@@ -269,6 +274,7 @@ namespace
         Serial.println("ota: verified, restarting");
         updateProgress.store(OTA_RESTARTING);
         delay(750);
+        saveRestartCause(RestartCause::OtaInstall);
         ESP.restart();
     }
 
@@ -301,6 +307,7 @@ void startFirmwareUpdates(bool startupHealthy)
         if (!startupHealthy)
         {
             Serial.println("ota: startup failed, rolling back");
+            saveRestartCause(RestartCause::OtaRollback);
             esp_ota_mark_app_invalid_rollback_and_reboot();
             return;
         }

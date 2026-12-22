@@ -30,6 +30,8 @@ def main():
     image = args.firmware.read_bytes()
     if not image or image[0] != 0xE9 or len(image) > 6_553_600:
         parser.error("expected an ESP32 app binary that fits the 6.25 MiB slot")
+    if b"glc_" in image:
+        parser.error("the firmware contains a Grafana token; rebuild it without TELEMETRY_PROVISION")
     manifest = json.dumps({
         "target": "seengreat-esp32s3-audio",
         "revision": args.revision,

@@ -14,6 +14,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: Refuse local secrets
+        run: test ! -e include/telemetry_config.h
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
