@@ -8,6 +8,7 @@
 #include <esp_http_client.h>
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
+#include <strings.h>
 
 #include <algorithm>
 #include <ctime>
