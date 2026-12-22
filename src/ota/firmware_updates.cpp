@@ -319,10 +319,15 @@ void startFirmwareUpdates(bool startupHealthy)
         Serial.println("ota: running image confirmed");
     }
 
-    if (startupHealthy && std::string_view(MANIFEST_URL).substr(0, 8) == "https://" &&
-        xTaskCreate(updateTask, "firmware-update", 12288, nullptr, 1, nullptr) != pdPASS)
+    if (startupHealthy && std::string_view(MANIFEST_URL).substr(0, 8) == "https://")
     {
-        Serial.println("ota: could not start the update task");
+        IPAddress ignored;
+        WiFi.hostByName("pool.ntp.org", ignored);
+
+        if (xTaskCreate(updateTask, "firmware-update", 12288, nullptr, 1, nullptr) != pdPASS)
+        {
+            Serial.println("ota: could not start the update task");
+        }
     }
 #else
     (void)startupHealthy;
