@@ -704,6 +704,46 @@
           "legendFormat": "used"
         }
       ]
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Firmware revision",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 24,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "textMode": "name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS}"
+          },
+          "expr": "topk(1, timestamp(plane_tracker_uptime))",
+          "legendFormat": "{{fw}}",
+          "instant": true,
+          "range": false
+        }
+      ]
     }
   ]
 }
