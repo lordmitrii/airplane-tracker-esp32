@@ -4,6 +4,7 @@
 #include <WiFi.h>
 
 #include "app/restart_into_setup.h"
+#include "audio/setup_audio.h"
 #include "diagnostics/config_log.h"
 #include "diagnostics/poll_log.h"
 #include "net/provisioning.h"
@@ -45,7 +46,12 @@ void FlightDisplayApp::begin()
 
     const std::optional<Settings> settings = provisionDevice(
         settingsStore_,
-        [this](const char* accessPointName) { display_.show(setupScreen(accessPointName)); });
+        [this](const char* accessPointName)
+        {
+            display_.show(setupScreen(accessPointName));
+            startSetupAudio();
+        });
+    stopSetupAudio();
     if (!settings)
     {
         Serial.println("setup incomplete, restarting");
@@ -65,6 +71,7 @@ void FlightDisplayApp::begin()
     const TrackerConfig trackerConfig{
         settings->lat, settings->lon, settings->radiusNm, {Provider::AdsbFi, Provider::AdsbLol}};
     tracker_.emplace(trackerConfig, http_, systemClock_);
+    startNormalAudio();
 }
 
 void FlightDisplayApp::tick()
