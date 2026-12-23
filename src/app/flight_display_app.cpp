@@ -121,6 +121,7 @@ void FlightDisplayApp::tick()
     }
 
     statusMonitor_.update();
+    expireFirmwareTrial();
 
     if (resetButton_.wasHeld())
     {
@@ -158,7 +159,12 @@ void FlightDisplayApp::pollFlights()
     const PollResult result = tracker_->update();
     if (result.status != PollStatus::NotDue)
     {
-        countFetch(result.status != PollStatus::RequestFailed, result.httpStatus);
+        const bool fetched = result.status != PollStatus::RequestFailed;
+        countFetch(fetched, result.httpStatus);
+        if (fetched)
+        {
+            confirmFirmware();
+        }
     }
     logPollResult(result);
     display_.showPoll(result);

@@ -18,4 +18,6 @@ GitHub Actions runs the native tests, builds the tagged version, and publishes `
 
 The manifest references the firmware for its exact tag. The updater verifies HTTPS, file size, and SHA-256 before selecting the inactive slot. It skips failed revisions after rollback.
 
+A new version is on trial until it fetches flights once. It is rolled back if it restarts before then, or if 10 minutes pass without a successful fetch. A power cut during the trial or a long outage can therefore reject a good version, and you need to publish a higher one.
+
 `just ota-release` is a local packaging command and does not publish to GitHub.

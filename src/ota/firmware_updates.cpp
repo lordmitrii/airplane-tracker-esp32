@@ -41,9 +41,13 @@ namespace
     constexpr char LAST_ATTEMPT[] = "last-attempt";
     constexpr uint32_t CHECK_INTERVAL_MS = 15 * 60 * 1000;
     constexpr uint32_t DOWNLOAD_LIMIT_MS = 3 * 60 * 1000;
+    constexpr uint32_t TRIAL_LIMIT_MS = 10 * 60 * 1000;
     constexpr int REQUEST_TIMEOUT_MS = 10000;
     constexpr int MAX_MANIFEST_BYTES = 2048;
     constexpr std::time_t MIN_VALID_TIME = 1704067200;
+
+    bool onTrial = false;
+    uint32_t trialStartedAt = 0;
 
     class HttpsDownload
     {
@@ -294,33 +298,13 @@ namespace
             }
         }
     }
-}  // namespace
-#endif
 
-void startFirmwareUpdates(bool startupHealthy)
-{
-#if defined(FW_UPDATE_REVISION)
-    esp_ota_img_states_t state;
-    if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
-        state == ESP_OTA_IMG_PENDING_VERIFY)
+    void startUpdateTask()
     {
-        if (!startupHealthy)
+        if (std::string_view(MANIFEST_URL).substr(0, 8) != "https://")
         {
-            Serial.println("ota: startup failed, rolling back");
-            saveRestartCause(RestartCause::OtaRollback);
-            esp_ota_mark_app_invalid_rollback_and_reboot();
             return;
         }
-        if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK)
-        {
-            Serial.println("ota: could not confirm the running image");
-            return;
-        }
-        Serial.println("ota: running image confirmed");
-    }
-
-    if (startupHealthy && std::string_view(MANIFEST_URL).substr(0, 8) == "https://")
-    {
         IPAddress ignored;
         WiFi.hostByName("pool.ntp.org", ignored);
 
@@ -329,8 +313,69 @@ void startFirmwareUpdates(bool startupHealthy)
             Serial.println("ota: could not start the update task");
         }
     }
+
+    void rollBack(const char* reason)
+    {
+        Serial.printf("ota: %s, rolling back\r\n", reason);
+        saveRestartCause(RestartCause::OtaRollback);
+        esp_ota_mark_app_invalid_rollback_and_reboot();
+        onTrial = false;
+    }
+}  // namespace
+#endif
+
+void startFirmwareUpdates(bool startupHealthy)
+{
+#if defined(FW_UPDATE_REVISION)
+    esp_ota_img_states_t state;
+    onTrial = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+              state == ESP_OTA_IMG_PENDING_VERIFY;
+    if (!startupHealthy)
+    {
+        if (onTrial)
+        {
+            rollBack("startup failed");
+        }
+        return;
+    }
+
+    if (onTrial)
+    {
+        trialStartedAt = millis();
+        Serial.println("ota: new image on trial until flights are fetched");
+        return;
+    }
+    startUpdateTask();
 #else
     (void)startupHealthy;
+#endif
+}
+
+void confirmFirmware()
+{
+#if defined(FW_UPDATE_REVISION)
+    if (!onTrial)
+    {
+        return;
+    }
+    if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK)
+    {
+        Serial.println("ota: could not confirm the running image");
+        return;
+    }
+    onTrial = false;
+    Serial.println("ota: running image confirmed");
+    startUpdateTask();
+#endif
+}
+
+void expireFirmwareTrial()
+{
+#if defined(FW_UPDATE_REVISION)
+    if (onTrial && millis() - trialStartedAt >= TRIAL_LIMIT_MS)
+    {
+        rollBack("no flights fetched");
+    }
 #endif
 }
 
