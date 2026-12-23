@@ -8,14 +8,14 @@ from panel_data import panel_data
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "tools/layout_editor.html"
 SCRIPT = ROOT / "tools/layout_preview.js"
-LAYOUT = ROOT / "lib/flight_screen/layout.h"
+LAYOUT = ROOT / "lib/flight_screen/panel_layout.h"
 ADDRESS = ("127.0.0.1", 8765)
 LIMITS = {"X": (0, 63), "Y": (0, 31), "Font": (0, 1), "Size": (6, 32), "Right": (0, 64)}
 
 
 def settings():
     result = {}
-    for name, value in re.findall(r"int (\w+) = (\d+);", LAYOUT.read_text()):
+    for name, value in re.findall(r"layout\.(\w+) = (\d+);", LAYOUT.read_text()):
         low, high = LIMITS[re.search(r"[A-Z][a-z]*$", name)[0]]
         result[name] = {"value": int(value), "min": low, "max": high}
     return result
@@ -28,7 +28,7 @@ def clean_layout(values):
 def save(values):
     text = LAYOUT.read_bytes().decode()
     for name, value in clean_layout(values).items():
-        text = re.sub(rf"(int {name} = )\d+;", rf"\g<1>{value};", text)
+        text = re.sub(rf"(layout\.{name} = )\d+;", rf"\g<1>{value};", text)
     LAYOUT.write_bytes(text.encode())
 
 

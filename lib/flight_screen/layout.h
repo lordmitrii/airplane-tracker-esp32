@@ -1,20 +1,21 @@
 #pragma once
 
+// Fonts: 0 is small, 1 is normal.
 struct Layout
 {
     int logoX = 1;
     int logoY = 1;
-    int logoSize = 20;
-    int airlineX = 1;
-    int airlineY = 26;
+    int logoSize = 16;
+    int airlineX = 18;
+    int airlineY = 1;
     int airlineFont = 0;
-    int modelX = 22;
-    int modelY = 16;
+    int modelX = 18;
+    int modelY = 7;
     int modelFont = 0;
-    int routeX = 22;
-    int routeY = 1;
-    int routeFont = 1;
+    int routeX = 1;
+    int routeY = 26;
+    int routeFont = 0;
     int altitudeRight = 63;
-    int altitudeY = 16;
+    int altitudeY = 26;
     int altitudeFont = 0;
 };

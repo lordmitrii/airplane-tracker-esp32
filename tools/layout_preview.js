@@ -1,5 +1,6 @@
 // Mirrors flight_screen.cpp and led_panel.cpp. Change them together.
 const SCALE = 8;
+const OFF = "#141519";
 const PADDING = 1;
 const WHITE = 0xFFFFFF;
 const SECONDARY = 0x00B4FF;
@@ -12,7 +13,7 @@ let shown = { layout: {}, flight: {} };
 
 function pixel(context, x, y, rgb) {
   if (x < 0 || y < 0 || x >= 64 || y >= 32) return;
-  context.fillStyle = "#" + rgb.toString(16).padStart(6, "0");
+  context.fillStyle = rgb ? "#" + rgb.toString(16).padStart(6, "0") : OFF;
   context.fillRect(x * SCALE + 1, y * SCALE + 1, SCALE - 1, SCALE - 1);
 }
 
@@ -67,6 +68,7 @@ function draw(now) {
   const context = canvas.getContext("2d");
   context.fillStyle = "#000";
   context.fillRect(0, 0, canvas.width, canvas.height);
+  fill(context, 0, 0, 64, 32, 0);
   if (!panel || !("logoX" in shown.layout)) return;
 
   const { layout, flight } = shown;
@@ -82,16 +84,17 @@ function draw(now) {
   const small = !layout.altitudeFont;
   const feet = String(parseInt(clean(flight.alt), 10) || 0);
   let altitude = feet + "ft";
-  const taken = route.x + textWidth(route.text, route.small) + PADDING + 5 + 1;
-  if (taken + textWidth(altitude, small) > layout.altitudeRight) altitude = feet;
-  const altitudeX = layout.altitudeRight - textWidth(altitude, small);
-
   const lines = [
     { text: airline.name || callsign, small: !layout.airlineFont, x: layout.airlineX, y: layout.airlineY, rgb: WHITE },
     { text: panel.types[type] || type, small: !layout.modelFont, x: layout.modelX, y: layout.modelY, rgb: SECONDARY },
     route,
-    { text: altitude, small, x: altitudeX, y: layout.altitudeY, rgb: WHITE },
   ];
+  const height = isSmall => isSmall ? 5 : 8;
+  const sharing = lines.filter(line => line.y < layout.altitudeY + height(small) && layout.altitudeY < line.y + height(line.small));
+  const taken = Math.max(0, ...sharing.map(line => line.x + textWidth(line.text, line.small) + PADDING + 5 + 1));
+  if (taken + textWidth(altitude, small) > layout.altitudeRight) altitude = feet;
+  const altitudeX = layout.altitudeRight - textWidth(altitude, small);
+  lines.push({ text: altitude, small, x: altitudeX, y: layout.altitudeY, rgb: WHITE });
   for (const line of lines) drawText(context, line.text, line.small, line.x - scrollOffset(line, now), line.y, line.rgb);
 
   const size = layout.logoSize;

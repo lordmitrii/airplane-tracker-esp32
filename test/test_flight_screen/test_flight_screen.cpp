@@ -161,6 +161,18 @@ void test_long_text_waits_scrolls_to_its_end_and_starts_over()
     TEST_ASSERT_EQUAL(0, scrollOffset(line, cycle));
 }
 
+void test_a_moved_route_does_not_shorten_the_altitude() {
+    Layout layout;
+    layout.routeY = 14;
+    Aircraft aircraft{};
+    aircraft.altitudeFt = 16225;
+
+    const Screen screen = flightScreen(aircraft, Route{"", "LHR", "JFK"}, layout);
+
+    TEST_ASSERT_EQUAL_INT(14, screen.lines[2].y);
+    TEST_ASSERT_EQUAL_STRING("16225ft", screen.lines[3].text.c_str());
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -180,5 +192,6 @@ int main()
     RUN_TEST(test_other_characters_are_dropped);
     RUN_TEST(test_text_beside_the_badge_scrolls_sooner);
     RUN_TEST(test_long_text_waits_scrolls_to_its_end_and_starts_over);
+    RUN_TEST(test_a_moved_route_does_not_shorten_the_altitude);
     return UNITY_END();
 }

@@ -1,5 +1,6 @@
 #include "flight_screen.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "aircraft_name.h"
@@ -12,6 +13,7 @@ namespace
     constexpr int NORMAL_CHARACTER_WIDTH_PX = 6;
     constexpr int SMALL_CHARACTER_WIDTH_PX = 4;
     constexpr int NORMAL_LINE_HEIGHT_PX = 8;
+    constexpr int SMALL_LINE_HEIGHT_PX = 5;
 
     constexpr int TREND_GAP_PX = 1;
 
@@ -51,11 +53,27 @@ namespace
         return font == 0 ? TextSize::Small : TextSize::Normal;
     }
 
-    ScreenLine altitudeLine(int altitudeFt, const ScreenLine& neighbour, const Layout& layout)
+    int lineHeight(TextSize size)
+    {
+        return size == TextSize::Small ? SMALL_LINE_HEIGHT_PX : NORMAL_LINE_HEIGHT_PX;
+    }
+
+    ScreenLine altitudeLine(int altitudeFt, const std::array<ScreenLine, SCREEN_LINES>& lines,
+                            const Layout& layout)
     {
         const TextSize size = fontSize(layout.altitudeFont);
-        const int spaceTaken = neighbour.x + textWidth(neighbour.text, neighbour.size) +
-                               SCREEN_PADDING_PX + TREND_SIZE_PX + TREND_GAP_PX;
+        int spaceTaken = 0;
+        for (const ScreenLine& line : {lines[0], lines[1], lines[2]})
+        {
+            const bool sharesRow = line.y < layout.altitudeY + lineHeight(size) &&
+                                   layout.altitudeY < line.y + lineHeight(line.size);
+            if (sharesRow)
+            {
+                const int lineEnd = line.x + textWidth(line.text, line.size);
+                spaceTaken = std::max(spaceTaken, lineEnd + SCREEN_PADDING_PX + TREND_SIZE_PX +
+                                                      TREND_GAP_PX);
+            }
+        }
 
         std::string altitude = std::to_string(altitudeFt) + "ft";
         if (spaceTaken + textWidth(altitude, size) > layout.altitudeRight)
@@ -93,7 +111,7 @@ Screen flightScreen(const Aircraft& aircraft, const std::optional<Route>& route,
                        aircraftName(aircraft.type), Tone::Secondary};
     screen.lines[2] = {layout.routeX, layout.routeY, fontSize(layout.routeFont), journey,
                        Tone::Accent};
-    screen.lines[3] = altitudeLine(aircraft.altitudeFt, screen.lines[2], layout);
+    screen.lines[3] = altitudeLine(aircraft.altitudeFt, screen.lines, layout);
     screen.badgeBox = {layout.logoX, layout.logoY, layout.logoSize};
     screen.badge = airline;
     screen.trend = trendFor(aircraft.verticalRateFpm);

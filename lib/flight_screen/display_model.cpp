@@ -36,7 +36,7 @@ void DisplayModel::onPoll(const PollResult& result, const std::string& idleText,
         break;
     case PollStatus::Found:
         failedPolls_ = 0;
-        show(flightScreen(*result.nearest, result.route), nowMs);
+        show(flightScreen(*result.nearest, result.route, layout_), nowMs);
         break;
     }
 }
