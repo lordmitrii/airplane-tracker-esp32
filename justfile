@@ -9,6 +9,9 @@ build:
 flash port="COM4":
     python tools/flash.py {{port}}
 
+layout:
+    python tools/layout_editor.py
+
 [env("PLATFORMIO_BUILD_DIR", ".pio/native-build")]
 test:
     pio test -e native

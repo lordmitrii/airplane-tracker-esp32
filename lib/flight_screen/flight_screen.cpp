@@ -13,12 +13,6 @@ namespace
     constexpr int SMALL_CHARACTER_WIDTH_PX = 4;
     constexpr int NORMAL_LINE_HEIGHT_PX = 8;
 
-    constexpr int SCREEN_HEIGHT_PX = 32;
-    constexpr int SMALL_LINE_HEIGHT_PX = 5;
-    constexpr int BESIDE_BADGE_X = SCREEN_PADDING_PX + BADGE_SIZE_PX + SCREEN_PADDING_PX;
-    constexpr int AIRLINE_Y = SCREEN_PADDING_PX;
-    constexpr int MODEL_Y = AIRLINE_Y + SMALL_LINE_HEIGHT_PX + SCREEN_PADDING_PX;
-    constexpr int BOTTOM_BAR_Y = SCREEN_HEIGHT_PX - SMALL_LINE_HEIGHT_PX - SCREEN_PADDING_PX;
     constexpr int TREND_GAP_PX = 1;
 
     constexpr int TREND_THRESHOLD_FPM = 128;
@@ -52,19 +46,25 @@ namespace
                 text, tone};
     }
 
-    ScreenLine altitudeLine(int altitudeFt, const std::string& leftNeighbour)
+    TextSize fontSize(int font)
     {
-        const int spaceTaken = textWidth(leftNeighbour, TextSize::Small) + TREND_SIZE_PX +
-                               TREND_GAP_PX + 2 * SCREEN_PADDING_PX;
+        return font == 0 ? TextSize::Small : TextSize::Normal;
+    }
+
+    ScreenLine altitudeLine(int altitudeFt, const ScreenLine& neighbour, const Layout& layout)
+    {
+        const TextSize size = fontSize(layout.altitudeFont);
+        const int spaceTaken = neighbour.x + textWidth(neighbour.text, neighbour.size) +
+                               SCREEN_PADDING_PX + TREND_SIZE_PX + TREND_GAP_PX;
 
         std::string altitude = std::to_string(altitudeFt) + "ft";
-        if (spaceTaken + textWidth(altitude, TextSize::Small) >= SCREEN_WIDTH_PX)
+        if (spaceTaken + textWidth(altitude, size) > layout.altitudeRight)
         {
             altitude = std::to_string(altitudeFt);
         }
 
-        const int x = SCREEN_WIDTH_PX - SCREEN_PADDING_PX - textWidth(altitude, TextSize::Small);
-        return {x, BOTTOM_BAR_Y, TextSize::Small, altitude, Tone::Primary};
+        const int x = layout.altitudeRight - textWidth(altitude, size);
+        return {x, layout.altitudeY, size, altitude, Tone::Primary};
     }
 }  // namespace
 
@@ -74,7 +74,8 @@ bool operator==(const ScreenLine& left, const ScreenLine& right)
            left.text == right.text && left.tone == right.tone;
 }
 
-Screen flightScreen(const Aircraft& aircraft, const std::optional<Route>& route)
+Screen flightScreen(const Aircraft& aircraft, const std::optional<Route>& route,
+                    const Layout& layout)
 {
     Airline airline = airlineFor(aircraft.callsign);
     if (route && !route->airline.empty())
@@ -86,12 +87,14 @@ Screen flightScreen(const Aircraft& aircraft, const std::optional<Route>& route)
     const std::string journey = route ? route->originIata + ">" + route->destinationIata : callsign;
 
     Screen screen;
-    screen.lines[0] = {BESIDE_BADGE_X, AIRLINE_Y, TextSize::Small,
+    screen.lines[0] = {layout.airlineX, layout.airlineY, fontSize(layout.airlineFont),
                        airline.name.empty() ? callsign : airline.name, Tone::Primary};
-    screen.lines[1] = {BESIDE_BADGE_X, MODEL_Y, TextSize::Small, aircraftName(aircraft.type),
-                       Tone::Secondary};
-    screen.lines[2] = {SCREEN_PADDING_PX, BOTTOM_BAR_Y, TextSize::Small, journey, Tone::Accent};
-    screen.lines[3] = altitudeLine(aircraft.altitudeFt, journey);
+    screen.lines[1] = {layout.modelX, layout.modelY, fontSize(layout.modelFont),
+                       aircraftName(aircraft.type), Tone::Secondary};
+    screen.lines[2] = {layout.routeX, layout.routeY, fontSize(layout.routeFont), journey,
+                       Tone::Accent};
+    screen.lines[3] = altitudeLine(aircraft.altitudeFt, screen.lines[2], layout);
+    screen.badgeBox = {layout.logoX, layout.logoY, layout.logoSize};
     screen.badge = airline;
     screen.trend = trendFor(aircraft.verticalRateFpm);
     return screen;

@@ -16,3 +16,4 @@ include/telemetry_config.h
 # OS / editor
 .DS_Store
 Thumbs.db
+__pycache__/

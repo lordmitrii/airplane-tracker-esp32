@@ -75,7 +75,7 @@ void LedPanel::render(const Screen& screen, uint32_t accentColor, uint32_t elaps
     }
     if (screen.badge)
     {
-        drawBadge(*screen.badge);
+        drawBadge(*screen.badge, screen.badgeBox);
     }
     if (screen.trend)
     {
@@ -122,29 +122,34 @@ void LedPanel::drawText(const std::string& text, TextSize size, int x, int y, ui
     matrix_->print(text.c_str());
 }
 
-void LedPanel::drawBadge(const Airline& airline)
+void LedPanel::drawBadge(const Airline& airline, const BadgeBox& box)
 {
-    constexpr int CLEARED_SIZE_PX = BADGE_SIZE_PX + 2 * SCREEN_PADDING_PX;
-    matrix_->fillRect(0, 0, CLEARED_SIZE_PX, CLEARED_SIZE_PX, 0);
+    matrix_->fillRect(box.x - SCREEN_PADDING_PX, box.y - SCREEN_PADDING_PX,
+                      box.size + 2 * SCREEN_PADDING_PX, box.size + 2 * SCREEN_PADDING_PX, 0);
 
     const uint16_t* logo = airlineLogo(airline.code);
     if (logo != nullptr)
     {
-        matrix_->drawRGBBitmap(SCREEN_PADDING_PX, SCREEN_PADDING_PX, logo, BADGE_SIZE_PX,
-                               BADGE_SIZE_PX);
+        for (int y = 0; y < box.size; ++y)
+        {
+            for (int x = 0; x < box.size; ++x)
+            {
+                const int source = y * BADGE_SIZE_PX / box.size * BADGE_SIZE_PX +
+                                   x * BADGE_SIZE_PX / box.size;
+                matrix_->drawPixel(box.x + x, box.y + y, logo[source]);
+            }
+        }
         return;
     }
 
-    matrix_->fillRect(SCREEN_PADDING_PX, SCREEN_PADDING_PX, BADGE_SIZE_PX, BADGE_SIZE_PX,
-                      color(airline.background));
+    matrix_->fillRect(box.x, box.y, box.size, box.size, color(airline.background));
 
-    const bool fitsLarge = textWidth(airline.code, TextSize::Normal) < BADGE_SIZE_PX;
+    const bool fitsLarge = textWidth(airline.code, TextSize::Normal) < box.size;
     const TextSize size = fitsLarge ? TextSize::Normal : TextSize::Small;
     const int height = fitsLarge ? NORMAL_FONT_HEIGHT_PX : SMALL_FONT_HEIGHT_PX;
 
-    drawText(airline.code, size,
-             SCREEN_PADDING_PX + (BADGE_SIZE_PX - textWidth(airline.code, size)) / 2,
-             SCREEN_PADDING_PX + (BADGE_SIZE_PX - height) / 2, color(airline.foreground));
+    drawText(airline.code, size, box.x + (box.size - textWidth(airline.code, size)) / 2,
+             box.y + (box.size - height) / 2, color(airline.foreground));
 }
 
 void LedPanel::drawTrend(Trend trend, const ScreenLine& altitude)

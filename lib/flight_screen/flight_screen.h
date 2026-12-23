@@ -8,6 +8,7 @@
 
 #include "aircraft.h"
 #include "airline_badge.h"
+#include "layout.h"
 #include "route.h"
 
 constexpr size_t SCREEN_LINES = 4;
@@ -46,16 +47,25 @@ struct ScreenLine
     Tone tone = Tone::Primary;
 };
 
+struct BadgeBox
+{
+    int x = SCREEN_PADDING_PX;
+    int y = SCREEN_PADDING_PX;
+    int size = BADGE_SIZE_PX;
+};
+
 struct Screen
 {
     std::array<ScreenLine, SCREEN_LINES> lines;
     std::optional<Airline> badge;
     std::optional<Trend> trend;
+    BadgeBox badgeBox;
 };
 
 bool operator==(const ScreenLine& left, const ScreenLine& right);
 
-Screen flightScreen(const Aircraft& aircraft, const std::optional<Route>& route);
+Screen flightScreen(const Aircraft& aircraft, const std::optional<Route>& route,
+                    const Layout& layout = {});
 Screen idleScreen(const std::string& idleText);
 Screen messageScreen(const std::string& title, const std::string& detail);
 Screen setupScreen(const std::string& accessPointName);
