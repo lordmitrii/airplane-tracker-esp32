@@ -1,5 +1,7 @@
 #pragma once
 
+#include <mutex>
+
 #include "display/led_panel.h"
 #include "display_model.h"
 #include "flight_screen.h"
@@ -20,8 +22,13 @@ public:
     void refresh();
 
 private:
+    static void animate(void* display);
+    void render();
     void saveBrightness();
 
+    std::recursive_mutex mutex_;
+    uint32_t updateShownMs_ = 0;
+    bool updateShown_ = false;
     LedPanel panel_;
     DisplayModel model_{panelLayout()};
     RemoteConfig config_ = defaultRemoteConfig();

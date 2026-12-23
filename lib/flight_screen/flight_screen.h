@@ -60,6 +60,7 @@ struct Screen
     std::optional<Airline> badge;
     std::optional<Trend> trend;
     BadgeBox badgeBox;
+    bool rare = false;
 };
 
 bool operator==(const ScreenLine& left, const ScreenLine& right);

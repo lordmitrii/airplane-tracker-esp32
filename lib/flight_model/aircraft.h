@@ -12,4 +12,6 @@ struct Aircraft
     double lon;
     std::string description;
     int verticalRateFpm;
+    std::string category;
+    bool military;
 };

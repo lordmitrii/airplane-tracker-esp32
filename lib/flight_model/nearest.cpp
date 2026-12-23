@@ -1,12 +1,14 @@
 #include "nearest.h"
 
 #include "geo.h"
+#include "interest.h"
 
-std::optional<Aircraft> findNearestAirborne(const std::vector<Aircraft>& aircraft,
-                                            double lat, double lon)
+std::optional<Aircraft> pickAircraft(const std::vector<Aircraft>& aircraft,
+                                     double lat, double lon)
 {
-    const Aircraft *nearest = nullptr;
-    double nearestDistanceKm = 0.0;
+    const Aircraft *best = nullptr;
+    double bestDistanceKm = 0.0;
+    Interest bestInterest = Interest::Other;
 
     for (const Aircraft &candidate : aircraft)
     {
@@ -16,16 +18,19 @@ std::optional<Aircraft> findNearestAirborne(const std::vector<Aircraft>& aircraf
         }
 
         const double distance = distanceKm(lat, lon, candidate.lat, candidate.lon);
-        if (nearest == nullptr || distance < nearestDistanceKm)
+        const Interest interest = interestOf(candidate);
+        if (best == nullptr || interest < bestInterest ||
+            (interest == bestInterest && distance < bestDistanceKm))
         {
-            nearest = &candidate;
-            nearestDistanceKm = distance;
+            bestInterest = interest;
+            best = &candidate;
+            bestDistanceKm = distance;
         }
     }
 
-    if (nearest == nullptr)
+    if (best == nullptr)
     {
         return std::nullopt;
     }
-    return *nearest;
+    return *best;
 }

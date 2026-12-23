@@ -72,6 +72,15 @@ void test_missing_type_becomes_empty()
     TEST_ASSERT_EQUAL_STRING("", parse(SAMPLE).at(3).type.c_str());
 }
 
+void test_reads_category_and_military_flag()
+{
+    const auto aircraft = parse(R"({"ac": [{"lat": 1.0, "lon": 2.0, "category": "A5", "dbFlags": 9},
+                                          {"lat": 1.0, "lon": 2.0, "dbFlags": 8}]})");
+    TEST_ASSERT_EQUAL_STRING("A5", aircraft.at(0).category.c_str());
+    TEST_ASSERT_TRUE(aircraft.at(0).military);
+    TEST_ASSERT_FALSE(aircraft.at(1).military);
+}
+
 void test_broken_data_is_rejected()
 {
     TEST_ASSERT_TRUE(isRejected("not json"));
@@ -98,6 +107,7 @@ int main()
     RUN_TEST(test_missing_callsign_becomes_empty);
     RUN_TEST(test_skips_planes_without_position);
     RUN_TEST(test_missing_type_becomes_empty);
+    RUN_TEST(test_reads_category_and_military_flag);
     RUN_TEST(test_broken_data_is_rejected);
     RUN_TEST(test_data_cut_short_is_rejected);
     RUN_TEST(test_an_empty_sky_is_not_an_error);

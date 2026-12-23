@@ -21,6 +21,7 @@ public:
 private:
     void drawText(const std::string& text, TextSize size, int x, int y, uint16_t color);
     void drawBadge(const Airline& airline, const BadgeBox& box);
+    void drawRareOutline(uint32_t elapsedMs);
     void drawTrend(Trend trend, const ScreenLine& altitude);
     uint16_t color(uint32_t rgb) const;
     uint16_t colorFor(Tone tone, uint32_t accentColor) const;

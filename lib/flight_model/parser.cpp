@@ -7,6 +7,7 @@
 namespace
 {
     constexpr const char* GROUND_ALTITUDE = "ground";
+    constexpr int MILITARY_FLAG = 1;
 
     std::string trim(const char* text)
     {
@@ -38,6 +39,8 @@ namespace
         plane["desc"] = true;
         plane["baro_rate"] = true;
         plane["geom_rate"] = true;
+        plane["category"] = true;
+        plane["dbFlags"] = true;
         return filter;
     }
 }  // namespace
@@ -73,6 +76,8 @@ std::optional<std::vector<Aircraft>> parseAircraft(ByteSource& json)
             plane["lon"].as<double>(),
             trim(plane["desc"] | ""),
             plane["baro_rate"] | (plane["geom_rate"] | 0),
+            trim(plane["category"] | ""),
+            ((plane["dbFlags"] | 0) & MILITARY_FLAG) != 0,
         });
     }
     return aircraft;

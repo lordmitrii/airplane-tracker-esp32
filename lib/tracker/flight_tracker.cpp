@@ -80,7 +80,7 @@ PollResult FlightTracker::pollNearestAircraft(Provider provider)
     selector_.recordSuccess();
 
     result.aircraftCount = aircraft->size();
-    result.nearest = findNearestAirborne(*aircraft, config_.lat, config_.lon);
+    result.nearest = pickAircraft(*aircraft, config_.lat, config_.lon);
     if (!result.nearest)
     {
         result.status = PollStatus::NothingAirborne;

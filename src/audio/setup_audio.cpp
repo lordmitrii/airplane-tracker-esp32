@@ -185,7 +185,7 @@ namespace
             {
                 if (mode == AudioMode::Normal)
                 {
-                    delay(100); // Let the final DMA samples reach the speaker.
+                    delay(100);
                     break;
                 }
                 sample = first;

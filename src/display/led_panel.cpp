@@ -20,6 +20,9 @@ namespace
     constexpr uint32_t CLIMB_COLOR = 0x00FF00;
     constexpr uint32_t DESCENT_COLOR = 0xFF8000;
     constexpr uint32_t LEVEL_COLOR = 0x808080;
+    constexpr uint32_t RARE_COLOR = 0xFFC000;
+    constexpr uint32_t RARE_STEP_MS = 15;
+    constexpr int RARE_TRAIL_PX = 48;
 
     constexpr uint8_t CLIMB_ICON[] = {0x20, 0x70, 0xA8, 0x20, 0x20};
     constexpr uint8_t DESCENT_ICON[] = {0x20, 0x20, 0xA8, 0x70, 0x20};
@@ -80,6 +83,10 @@ void LedPanel::render(const Screen& screen, uint32_t accentColor, uint32_t elaps
     if (screen.trend)
     {
         drawTrend(*screen.trend, screen.lines.back());
+    }
+    if (screen.rare)
+    {
+        drawRareOutline(elapsedMs);
     }
     matrix_->flipDMABuffer();
 }
@@ -150,6 +157,40 @@ void LedPanel::drawBadge(const Airline& airline, const BadgeBox& box)
 
     drawText(airline.code, size, box.x + (box.size - textWidth(airline.code, size)) / 2,
              box.y + (box.size - height) / 2, color(airline.foreground));
+}
+
+void LedPanel::drawRareOutline(uint32_t elapsedMs)
+{
+    constexpr int RIGHT = SCREEN_WIDTH_PX - 1;
+    constexpr int BOTTOM = PANEL_HEIGHT - 1;
+    constexpr int LAP = 2 * (RIGHT + BOTTOM);
+    const int head = elapsedMs / RARE_STEP_MS % LAP;
+
+    for (int i = 0; i < RARE_TRAIL_PX; ++i)
+    {
+        const int at = (head - i + LAP) % LAP;
+        int x = 0;
+        int y = 0;
+        if (at < RIGHT)
+        {
+            x = at;
+        }
+        else if (at < RIGHT + BOTTOM)
+        {
+            x = RIGHT;
+            y = at - RIGHT;
+        }
+        else if (at < 2 * RIGHT + BOTTOM)
+        {
+            x = RIGHT - (at - RIGHT - BOTTOM);
+            y = BOTTOM;
+        }
+        else
+        {
+            y = BOTTOM - (at - 2 * RIGHT - BOTTOM);
+        }
+        matrix_->drawPixel(x, y, color(RARE_COLOR));
+    }
 }
 
 void LedPanel::drawTrend(Trend trend, const ScreenLine& altitude)

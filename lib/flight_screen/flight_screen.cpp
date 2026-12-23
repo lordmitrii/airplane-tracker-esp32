@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "aircraft_name.h"
+#include "interest.h"
 
 namespace
 {
@@ -115,6 +116,7 @@ Screen flightScreen(const Aircraft& aircraft, const std::optional<Route>& route,
     screen.badgeBox = {layout.logoX, layout.logoY, layout.logoSize};
     screen.badge = airline;
     screen.trend = trendFor(aircraft.verticalRateFpm);
+    screen.rare = interestOf(aircraft) == Interest::Rare;
     return screen;
 }
 

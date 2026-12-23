@@ -5,5 +5,5 @@
 
 #include "aircraft.h"
 
-std::optional<Aircraft> findNearestAirborne(const std::vector<Aircraft> &aircraft,
-                                            double lat, double lon);
+std::optional<Aircraft> pickAircraft(const std::vector<Aircraft> &aircraft,
+                                     double lat, double lon);
