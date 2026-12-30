@@ -2,13 +2,8 @@
 
 #include <Arduino.h>
 
-namespace
-{
-    constexpr uint32_t RELEASE_POLL_MS = 20;
-}  // namespace
-
 ResetButton::ResetButton(uint8_t pin, uint32_t holdMs, const Clock& clock)
-    : pin_(pin), clock_(clock), detector_(holdMs)
+    : pin_(pin), clock_(clock), holdMs_(holdMs), detector_(holdMs)
 {
 }
 
@@ -22,13 +17,14 @@ bool ResetButton::wasHeld()
     return detector_.update(isPressed(), clock_.nowMs());
 }
 
-void ResetButton::waitUntilReleased(uint32_t timeoutMs) const
+uint32_t ResetButton::heldMs() const
 {
-    const uint32_t startMs = clock_.nowMs();
-    while (isPressed() && clock_.nowMs() - startMs < timeoutMs)
-    {
-        delay(RELEASE_POLL_MS);
-    }
+    return detector_.heldMs(clock_.nowMs());
+}
+
+uint32_t ResetButton::holdMs() const
+{
+    return holdMs_;
 }
 
 bool ResetButton::isPressed() const

@@ -49,6 +49,7 @@ void FlightDisplayApp::begin()
         Serial.println("panel init failed");
     }
     display_.show(messageScreen("STARTING", ""));
+    watchSetupButton(settingsStore_, resetButton_, display_);
 
     const std::optional<Settings> settings = provisionDevice(
         settingsStore_,
@@ -122,11 +123,6 @@ void FlightDisplayApp::tick()
 
     statusMonitor_.update();
     expireFirmwareTrial();
-
-    if (resetButton_.wasHeld())
-    {
-        restartIntoSetup(settingsStore_, resetButton_);
-    }
 
     if (WiFi.status() != WL_CONNECTED)
     {

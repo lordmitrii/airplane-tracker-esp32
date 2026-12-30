@@ -25,3 +25,8 @@ bool LongPressDetector::update(bool pressed, uint32_t nowMs)
     hasFired_ = true;
     return true;
 }
+
+uint32_t LongPressDetector::heldMs(uint32_t nowMs) const
+{
+    return wasPressed_ ? nowMs - pressedAtMs_ : 0;
+}

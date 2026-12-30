@@ -8,6 +8,7 @@ public:
     explicit LongPressDetector(uint32_t holdMs);
 
     bool update(bool pressed, uint32_t nowMs);
+    uint32_t heldMs(uint32_t nowMs) const;
 
 private:
     uint32_t holdMs_;

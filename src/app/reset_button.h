@@ -12,12 +12,14 @@ public:
 
     void begin();
     bool wasHeld();
-    void waitUntilReleased(uint32_t timeoutMs) const;
+    uint32_t heldMs() const;
+    uint32_t holdMs() const;
+    bool isPressed() const;
 
 private:
-    bool isPressed() const;
 
     uint8_t pin_;
     const Clock& clock_;
+    uint32_t holdMs_;
     LongPressDetector detector_;
 };

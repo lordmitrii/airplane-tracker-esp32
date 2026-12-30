@@ -69,6 +69,16 @@ void test_works_across_the_clock_wrap()
     TEST_ASSERT_TRUE(detector.update(true, HOLD_MS));
 }
 
+void test_reports_how_long_the_button_has_been_held()
+{
+    LongPressDetector detector(HOLD_MS);
+    TEST_ASSERT_EQUAL_UINT32(0, detector.heldMs(500));
+    detector.update(true, 1000);
+    TEST_ASSERT_EQUAL_UINT32(2000, detector.heldMs(3000));
+    detector.update(false, 3100);
+    TEST_ASSERT_EQUAL_UINT32(0, detector.heldMs(3200));
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -79,5 +89,6 @@ int main()
     RUN_TEST(test_a_short_press_does_not_count_toward_the_next_one);
     RUN_TEST(test_can_fire_again_after_release);
     RUN_TEST(test_works_across_the_clock_wrap);
+    RUN_TEST(test_reports_how_long_the_button_has_been_held);
     return UNITY_END();
 }
